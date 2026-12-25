@@ -1,0 +1,16 @@
+# Release artifacts and local state
+/yian
+/YiAn
+/yian-*
+/dist/
+/*.tar.gz
+/*.json
+/*.jsonl
+*.test
+*.out
+.env
+.env.*
+/state/
+__pycache__/
+*.py[cod]
+.DS_Store

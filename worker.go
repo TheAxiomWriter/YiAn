@@ -1,0 +1,251 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime"
+	"runtime/debug"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+func millis(start time.Time) float64 { return float64(time.Since(start).Microseconds()) / 1000 }
+
+func navigate(j job) (r result) {
+	started := time.Now()
+	r = result{Mode: j.Mode, URL: j.URL}
+	defer func() {
+		if recover() != nil {
+			r.fail("page_panic", errors.New("isolated page aborted"))
+		}
+		r.PageMS = millis(started)
+	}()
+	u, e := parseURL(j.URL)
+	if e != nil {
+		r.URL = ""
+		r.fail("url", e)
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), j.Timeout)
+	defer cancel()
+	session, e := startSession(j.Session, u)
+	if e != nil {
+		r.fail("session", e)
+		return
+	}
+	defer func() {
+		if e := session.finish(); e != nil {
+			r.fail("session_save", e)
+		}
+	}()
+	p := &page{ctx: ctx, job: j, result: &r}
+	p.setup(session)
+	defer p.client.CloseIdleConnections()
+	if err := p.load(u, "", false, false); err != nil {
+		if ctx.Err() != nil {
+			r.fail("timeout", ctx.Err())
+		} else {
+			r.fail("load", err)
+		}
+		return
+	}
+	for step := 0; step < 5; step++ {
+		gate := p.challenge()
+		if gate == "" && p.Status >= 200 && p.Status < 300 && j.Mode == "js" {
+			if err := p.runJS(); err != nil {
+				_ = p.extract()
+				r.fail("javascript", err)
+				return
+			}
+			p.Title = cut(plain(first(p.root, "title")), 400)
+			gate = p.challenge()
+		}
+		p.describeForms()
+		selectErr := p.extract()
+		reached := step > 0 && j.Expect != "" && strings.Contains(r.Text, j.Expect)
+		if j.Interactive && (gate == "manual_required" || gate == "access_denied" || (gate == "" && len(p.Forms) > 0 && !reached)) {
+			if selectErr != nil {
+				p.Select = ""
+				_ = p.extract()
+			}
+			again, err := p.human()
+			if err != nil {
+				r.fail("interaction", err)
+				return
+			}
+			if again {
+				continue
+			}
+			if gate == "" {
+				r.fail("cancelled", nil)
+				return
+			}
+		}
+		if gate != "" {
+			r.fail(gate, errors.New("automation stopped; complete verification manually or respect site restrictions"))
+			return
+		}
+		if p.Status < 200 || p.Status >= 300 {
+			r.fail("http", fmt.Errorf("HTTP %d", p.Status))
+			return
+		}
+		if step == 0 && j.Submit != "" {
+			matches := query(p.root, j.Submit)
+			if len(matches) != 1 {
+				r.fail("form", errors.New("select exactly one form"))
+				return
+			}
+			if err := p.submitForm(matches[0], j.Fields); err != nil {
+				r.fail("form", err)
+				return
+			}
+			continue
+		}
+		if selectErr != nil {
+			r.fail("extract", selectErr)
+			return
+		}
+		if j.Expect != "" && !strings.Contains(r.Text, j.Expect) {
+			r.fail("expect", errors.New("required text missing"))
+			return
+		}
+		if r.Text == "" && len(r.Forms) == 0 {
+			r.fail("empty", errors.New("no readable content"))
+			return
+		}
+		if j.Mode == "js" && r.Scripts == 0 && len(r.Signals) > 0 && j.Expect == "" {
+			r.fail("javascript", errors.New("no scripts completed; inspect warnings"))
+			return
+		}
+		r.OK = true
+		return
+	}
+	r.fail("interaction", errors.New("manual navigation limit reached"))
+	return
+}
+
+func limitWorker(mib int) {
+	debug.SetMemoryLimit(int64(mib) * 3 / 5 << 20)
+	debug.SetMaxThreads(40)
+	unix.Setrlimit(unix.RLIMIT_CORE, &unix.Rlimit{})
+	// The Go runtime reserves a large sparse address range before main.
+	// Limit *additional* mappings. RSS is monitored independently by parent.
+	if stat, e := os.ReadFile("/proc/self/statm"); e == nil {
+		count, _ := strconv.ParseUint(strings.Fields(string(stat))[0], 10, 64)
+		size := count*uint64(os.Getpagesize()) + (uint64(max(128, mib)) << 20)
+		var lim unix.Rlimit
+		if count > 0 && unix.Getrlimit(unix.RLIMIT_AS, &lim) == nil {
+			lim.Cur = min(lim.Cur, size)
+			_ = unix.Setrlimit(unix.RLIMIT_AS, &lim)
+		}
+	}
+}
+func workerMain() {
+	var j job
+	if json.NewDecoder(os.Stdin).Decode(&j) != nil || j.MiB < 32 || j.MiB > 384 {
+		os.Exit(125)
+	}
+	limitWorker(j.MiB)
+	result := navigate(j)
+	if json.NewEncoder(os.Stdout).Encode(result) != nil {
+		os.Exit(125)
+	}
+}
+
+func supervise(j job) (r result) {
+	start := time.Now()
+	defer func() { r.WallMS = millis(start) }()
+	r = result{URL: j.URL, Mode: j.Mode}
+	if _, err := parseURL(j.URL); err != nil {
+		r.URL = ""
+		r.fail("url", err)
+		return
+	}
+	data, err := json.Marshal(j)
+	if err != nil {
+		r.fail("input", err)
+		return
+	}
+	var output bytes.Buffer
+	cmd := exec.Command("/proc/self/exe", "--internal-page")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+	cmd.Env = []string{fmt.Sprintf("GOMAXPROCS=%d", j.CPU), "GOTRACEBACK=none", "LANG=C.UTF-8"}
+	// The system proxy snapshot travels in the anonymous stdin pipe only.
+	// Do not add credential-bearing proxy URLs to argv or the worker environment.
+	for _, k := range []string{"HOME", "YIAN_STATE_DIR", "XDG_STATE_HOME", "SSL_CERT_FILE", "SSL_CERT_DIR"} {
+		if v := os.Getenv(k); v != "" {
+			cmd.Env = append(cmd.Env, k+"="+v)
+		}
+	}
+	cmd.Stdin = bytes.NewReader(data)
+	cmd.Stdout = &output
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if err = cmd.Start(); err != nil {
+		r.fail("start", err)
+		return
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	timer := time.NewTimer(j.Timeout + 200*time.Millisecond)
+	defer timer.Stop()
+	tick := time.NewTicker(5 * time.Millisecond)
+	defer tick.Stop()
+	stat := fmt.Sprintf("/proc/%d/statm", cmd.Process.Pid)
+	var reason string
+waiting:
+	for {
+		select {
+		case err = <-done:
+			break waiting
+		case <-timer.C:
+			reason = "timeout"
+		case <-tick.C:
+			info, e := os.ReadFile(stat)
+			if e != nil {
+				continue
+			}
+			cols := bytes.Fields(info)
+			if len(cols) < 2 {
+				continue
+			}
+			pages, _ := strconv.ParseInt(string(cols[1]), 10, 64)
+			if pages*int64(os.Getpagesize()) > int64(j.MiB)<<20 {
+				reason = "memory_limit"
+			}
+		}
+		if reason != "" {
+			_ = cmd.Process.Kill()
+			err = <-done
+			break
+		}
+	}
+	var peak int64
+	if cmd.ProcessState != nil {
+		if ru, ok := cmd.ProcessState.SysUsage().(*syscall.Rusage); ok {
+			peak = ru.Maxrss
+		}
+	}
+	if reason == "" && peak > int64(j.MiB)*1024 {
+		reason = "memory_limit"
+	}
+	switch {
+	case reason != "":
+		r.fail(reason, errors.New("page stopped by supervisor"))
+	case err != nil:
+		r.fail("worker_crash", err)
+	case json.Unmarshal(output.Bytes(), &r) != nil:
+		r.fail("worker_output", errors.New("invalid worker output"))
+	}
+	r.RSS = peak
+	return
+}
