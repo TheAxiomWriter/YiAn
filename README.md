@@ -17,7 +17,7 @@
 
 这条命令检查正文是否包含 `documentation examples`。网页标题 `Example Domain` 在 `title` 字段里。给 Codex、Claude Code 或 Muse 使用时，还可以安装 [易安 Skill](https://github.com/TheAxiomWriter/YiAn-Skill)，由它控制预览长度并逐页检查结果。
 
-> **源码预览**　下方下载的是正式版 v0.2.1，必须走代理时请每次传 `--require-proxy`。本分支新增 `YIAN_REQUIRE_PROXY=1`，可由启动器统一设置。[代理策略](CLI.md#系统代理与认证) · [受限环境实测](https://github.com/TheAxiomWriter/YiAn/blob/feature/host-proxy/docs/bench/README.md)
+> **源码预览**　下方下载的是正式版 v0.2.1，必须走代理时请每次传 `--require-proxy`。本分支新增 `YIAN_REQUIRE_PROXY=1`，可由启动器统一设置。[代理策略](CLI.md#系统代理与认证) · [受限环境实测](https://github.com/TheAxiomWriter/YiAn/blob/feature/document-reading/docs/bench/README.md)
 
 ## 快速开始
 
@@ -44,6 +44,17 @@ sha256sum -c SHA256SUMS.txt &&
 ```
 
 `proxy.https` 为 `basic` 表示读到了认证配置。检查结果中的 `ok`、`status` 和 `proxied_requests` 确认请求是否成功。无需将代理密码放进命令行。[代理与常见错误](CLI.md#系统代理与认证)
+
+## 只读文档里的一节 · 源码预览
+
+在本分支编译后，先用 `--outline` 查看 h1 至 h3 目录，选定编号，再用 `--section` 读取目标章节。传入目录返回的摘要，就能在页面变化时停止读取，避免拿旧编号引用新内容。
+
+```sh
+./yian --outline -- "$DOC_URL"
+./yian --section "$SECTION" --if-content-sha256 "$DIGEST" --format json -- "$DOC_URL"
+```
+
+一份 [30 节合成手册](https://github.com/TheAxiomWriter/YiAn/blob/feature/document-reading/docs/bench/documents.md)的完整 JSON 为 31,024 个字符。先取目录、再读第 21 节，两次合计 2,952 个字符，保留了两条目标事实。两次都会下载并解析页面。需要代码语言、简单表格和定义列表时，可用 `--format doc-md`。[精读步骤与限制](CLI.md#目录和章节精读)
 
 ## 三种常用操作
 
@@ -87,7 +98,7 @@ printf '%s\n' https://example.com/ https://books.toscrape.com/ |
 ## 从源码构建
 
 ```sh
-git clone --branch feature/host-proxy https://github.com/TheAxiomWriter/YiAn.git
+git clone --branch feature/document-reading https://github.com/TheAxiomWriter/YiAn.git
 cd YiAn
 sh build.sh
 sh scripts/check.sh

@@ -17,7 +17,7 @@ Turn a URL into clean text, Markdown or ordered JSONL. One Linux executable read
 
 **Calling from an agent?** [YiAn Skill](https://github.com/TheAxiomWriter/YiAn-Skill) adds bounded previews, an offline doctor and installation paths for clients including Codex, Claude Code and Muse.
 
-> **Source preview** · The stable download below is v0.2.1. It needs `--require-proxy` on every invocation. In this branch a launcher can set `YIAN_REQUIRE_PROXY=1` for all child invocations. See [the proxy policy](CLI.md#系统代理与认证) and [controlled measurements](https://github.com/TheAxiomWriter/YiAn/blob/feature/host-proxy/docs/bench/README.md).
+> **Source preview** · The stable download below is v0.2.1. It needs `--require-proxy` on every invocation. In this branch a launcher can set `YIAN_REQUIRE_PROXY=1` for all child invocations. See [the proxy policy](CLI.md#系统代理与认证) and [controlled measurements](https://github.com/TheAxiomWriter/YiAn/blob/feature/document-reading/docs/bench/README.md).
 
 ## Install without root
 
@@ -35,6 +35,19 @@ sha256sum -c SHA256SUMS.txt &&
 ```
 
 The restore script verifies the unpacked files and creates a local symlink. It does not change PATH or import browser data. The `yian` executable also runs independently. Keep the license notices with any redistribution.
+
+## Read one section · source preview
+
+Build this branch to try `--outline` and `--section N`. Select a numbered heading from the outline, then pass its document's `content_sha256` with `--if-content-sha256` to reject a changed scope. Both operations fetch and parse the page. Keep the URL, mode and any CSS scope identical. An optional `--select` must match exactly one eligible node.
+
+```sh
+./yian --outline -- "$DOC_URL"
+./yian --section "$SECTION" --if-content-sha256 "$DIGEST" --format json -- "$DOC_URL"
+```
+
+The outline lists up to 100 nonempty h1–h3 headings in DOM order, each limited to 240 UTF-8 bytes. A section includes nested headings and stops at the next heading of equal or higher rank. The digest covers the scoped, filtered DOM and URL context. An outline may flag inline JSON-LD or Next.js markers without reading the payload. Use `--format doc-md` for language labels, simple tables and definition pairs. Plain `md` keeps its previous behavior.
+
+In [one 30-section fixture](https://github.com/TheAxiomWriter/YiAn/blob/feature/document-reading/docs/bench/documents.md), full JSON took 31,024 characters. The outline and selected section together took 2,952 characters and retained both target facts. This took two requests.
 
 ## Read and verify
 

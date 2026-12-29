@@ -6,6 +6,7 @@ python3 -I -B tests/test_goja.py
 python3 -I -B tests/interactive.py
 go version -m -json ./yian | python3 -I -B scripts/check_goja.py
 mkdir -p dist
+python3 -I -B tests/reading.py --bin ./yian --out dist/reading.json
 for preset in muse gemini dot; do
     python3 -B tests/bench.py --bin ./yian --profile "$preset" --repeat 7 --out "dist/$preset.json"
 done

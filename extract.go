@@ -328,6 +328,20 @@ func (w *writer) node(n *html.Node) {
 		return
 	}
 	tag := n.Data
+	if w.md && w.p.Format == "doc-md" && (tag == "table" || tag == "dl") {
+		var formatted string
+		if tag == "table" {
+			formatted = markdownTable(n)
+		} else {
+			formatted = markdownDefinitions(n)
+		}
+		if formatted != "" {
+			w.line(2)
+			w.write(formatted)
+			w.line(2)
+			return
+		}
+	}
 	block := 0
 	switch tag {
 	case "h1", "h2", "h3", "h4", "h5", "h6", "p", "article", "section", "blockquote", "ul", "ol", "table", "hr":
@@ -343,7 +357,11 @@ func (w *writer) node(n *html.Node) {
 		s := strings.Trim(clean(rawText(n)), "\n")
 		if w.md {
 			fence := backticks(s, 3)
-			w.write(fence + "\n" + s + "\n" + fence)
+			lang := ""
+			if w.p.Format == "doc-md" {
+				lang = codeLanguage(n)
+			}
+			w.write(fence + lang + "\n" + s + "\n" + fence)
 		} else {
 			w.write(s)
 		}
@@ -438,7 +456,10 @@ func (w *writer) node(n *html.Node) {
 	}
 }
 func (p *page) extract() error {
-	w := writer{p: p, md: p.Format == "md", exact: p.Select != ""}
+	if p.readingMode() {
+		return p.extractReading()
+	}
+	w := writer{p: p, md: p.markdown(), exact: p.Select != ""}
 	p.Title = cut(plain(first(p.root, "title")), 400)
 	if p.Select != "" {
 		sel, err := selector(p.Select)

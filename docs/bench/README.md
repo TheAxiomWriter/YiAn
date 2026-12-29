@@ -1,6 +1,8 @@
 # Host policy · constrained Linux run
 
-Compare [v0.2.1](v0.2.1.json) at `1755528c79057d69393d0e5eb24020eee13a2b00` with [this branch](policy.json). The files include executable SHA-256 identifiers and all 88 launch samples. Both executables were 17,051,772 bytes. A local rebuild of the full portable archive changed from 6,581,131 to 6,582,665 bytes, including the updated guides and artwork.
+For the subsequent reading prototype, see [document extraction and controlled comparisons](documents.md).
+
+Compare [v0.2.1](v0.2.1.json) at `1755528c79057d69393d0e5eb24020eee13a2b00` with [the host-policy build](policy.json) at `948dd599b8ff2c10663e8a1e64908553e3548ca4`. The files include executable SHA-256 identifiers and all 88 launch samples. Both executables were 17,051,772 bytes. A local rebuild of the full portable archive changed from 6,581,131 to 6,582,665 bytes, including the updated guides and artwork.
 
 | Build | Case | First ms | p50 ms | p95 ms | Tree MiB | Worker MiB | Chars |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -23,7 +25,7 @@ The local timing cases use loopback with host policy unset. [Separate proxy chec
 
 ## Replay
 
-Run from a checked-out source tree on a Linux filesystem with user systemd, delegated cgroup v2 controllers and CPU IDs 0 and 1. Use an isolated test environment with permission for loopback. The runtime does not need systemd. Verify the original executable against the v0.2.1 release first.
+To reproduce the policy build, run from the host-policy commit above on a Linux filesystem with user systemd, delegated cgroup v2 controllers and CPU IDs 0 and 1. Use an isolated test environment with permission for loopback. The runtime does not need systemd. Verify the original executable against the v0.2.1 release first.
 
 ```sh
 sh build.sh

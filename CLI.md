@@ -78,6 +78,32 @@ else:
 
 退出码 0 表示提取及指定断言成功，1 表示至少一页失败，2 表示用法或输入错误。失败时 JSON 也可能包含静态或部分正文，先检查 `ok`。`warnings` 中的 `script_error`、`modules_unsupported`、`external_origin_skipped`、`timers_pending` 等表示页面只有部分功能可用。单凭 HTTP 200 或没有错误都无法证明登录成功或页面完整。
 
+## 目录和章节精读
+
+**仅限本分支编译的程序。** 适合已经知道要找哪一节的长文档。先用 `--outline` 看目录，再把同一次结果中的 `index` 和 `content_sha256` 交给 `--section`。以下示例从已获准访问的公开文档中任选一个目录项，`jq` 仅用于示范读取 JSON。
+
+```sh
+./yian --outline -- "$DOC_URL" > outline.json
+jq -e '.ok and (.outline | length > 0)' outline.json &&
+  jq '.outline[] | [.index, .level, .title]' outline.json
+```
+
+核对上一步的输出后，把 `SECTION` 设为目标项的数字序号。在同一终端中运行以下命令。
+
+```sh
+digest=$(jq -er 'select(.ok) | .content_sha256' outline.json) &&
+  ./yian --section "$SECTION" --if-content-sha256 "$digest" --format json -- "$DOC_URL"
+```
+
+- `--outline` 默认输出 JSON，也可选 JSONL。按 DOM 顺序给可见且非空的 h1、h2、h3 从 1 编号，同名标题分开编号。最多 100 项，标题最多 240 个 UTF-8 字节。标题或目录截断时返回 `outline_truncated=true`。没有可用标题时以 `extract` 失败。
+- 默认在 body 内遍历，跳过现有噪声规则排除的导航、侧栏、页脚和隐藏节点。不计算外部 CSS。限定范围时，两次都传相同的 `--select`，选择器须恰好命中一个节点且它与祖先都未被排除。常规正文选择仍支持多节点。
+- `--section N` 包含起始标题和下级标题，遇到下一个同级或更高级的可见非空标题、或范围末尾时停止。隐藏标题和空标题不划分章节。不存在的序号、摘要不匹配都会返回 `ok=false`、`error=extract`，请重新获取目录。参数越界按错误用法退出。
+- 两次读取分别下载和解析页面，省的是交给助理的内容量。`content_sha256` 按版本、当前 URL、基准 URL、选择范围和过滤后 DOM 中的节点、文本及部分属性计算，覆盖所选范围内的全部章节。它会受空白或 URL 变化影响，不能用来校验原始响应或鉴别可信来源。带参数的 URL 也参与计算，来源输出的 `url` 和 `final_url` 去掉查询与片段。正文及其中的链接仍可能含敏感信息。
+- 两种模式都不输出表单，不能和 `--interactive` 或 `--submit` 同用。目录不接受 `--links` 或 `--expect`，章节可用 `--expect` 检查本节提取结果。目录的 `structured_data` 仅标记整页内联 script 中识别到的 `json-ld` 和 `next-data` 类型，不解析内容或跟随其中的网址，不能证明数据正确。
+- `--format doc-md` 在普通读取或精读时显式启用文档排版。支持代码围栏语言、简单等列有表头表格、转义管道符和成对定义列表。表格最多 100 行、16 列，单元格文本最多 2048 字节，格式化块最多 32 KiB。遇到合并单元格、复杂结构或超限时沿用普通排版。`--format md` 保持原样，精确匹配时请留意两种输出里的转义差别。
+
+[合成手册与原始样本](https://github.com/TheAxiomWriter/YiAn/tree/feature/document-reading/docs/bench)中提供了可复测的对照。
+
 ## 登录和人工接管
 
 自动 JS 导航仅跟随同源跳转。`--no-redirect` 禁止所有请求跟随重定向，包括子资源。JSON 的 `redirects` 累计主文档实际跟随的跳转数，`requests` 包含子请求。只读静态文章出现 `captcha_widget_present` 表示页脚含验证组件，勿自动切换 JS 或提交表单。
