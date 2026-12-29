@@ -1,17 +1,23 @@
-![YiAn · 易安 — A text-first browser for AI agents](docs/banner.svg)
+<p align="center"><img src="docs/banner.svg" alt="YiAn · 易安轻量无头浏览器" width="100%"></p>
 
-[![Release](https://img.shields.io/github/v/release/TheAxiomWriter/YiAn?label=release&color=176d61)](https://github.com/TheAxiomWriter/YiAn/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-216a64)](LICENSE)
-[![Platform](https://img.shields.io/badge/Linux-x86__64-293843)](https://github.com/TheAxiomWriter/YiAn/releases)
-[![Go](https://img.shields.io/badge/Go-1.27.5-236482)](go.mod)
+[简体中文](README.md)　·　**English**　·　[Download v0.2.1](https://github.com/TheAxiomWriter/YiAn/releases/tag/v0.2.1)　·　[CLI guide · 中文](CLI.md)　·　[Measurements](BENCHMARKS.md)　·　[Security](SECURITY.md)
 
-[简体中文](README.md)　·　**English**　·　[Agent Skill](https://github.com/TheAxiomWriter/YiAn-Skill)　·　[Linux download](https://github.com/TheAxiomWriter/YiAn/releases/download/v0.2.1/yian-linux-amd64.tar.gz)　·　[Release notes](CHANGELOG.md)
+[![Linux CI on main](https://github.com/TheAxiomWriter/YiAn/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TheAxiomWriter/YiAn/actions/workflows/ci.yml)
+[![Stable v0.2.1](https://img.shields.io/badge/stable-v0.2.1-147260)](https://github.com/TheAxiomWriter/YiAn/releases/tag/v0.2.1)
+[![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-24364b)](https://github.com/TheAxiomWriter/YiAn/releases)
+[![MIT](https://img.shields.io/badge/license-MIT-456477)](LICENSE)
 
-# YiAn
+# YiAn · Text-first browsing for AI agents
 
-YiAn is a lightweight, text-first headless browser for AI agents such as **Muse, Gemini and Dot**. It reads a page into plain text, Markdown, JSON or JSON Lines. Static mode is the default. JavaScript is opt-in for trusted sites. Each page runs in a short-lived worker.
+Turn a URL into clean text, Markdown or ordered JSONL. One Linux executable reads static HTML by default and runs JavaScript only when requested for a trusted page. Each worker exits after one page. No Chromium, Python, Node.js, GPU or background service required.
 
-One Linux x86-64 executable. No Chrome installation, Node.js, Python runtime, GPU, model key or background service is required to read pages.
+```sh
+./yian --format json --expect "documentation examples" https://example.com/
+```
+
+**Calling from an agent?** [YiAn Skill](https://github.com/TheAxiomWriter/YiAn-Skill) adds bounded previews, an offline doctor and installation paths for clients including Codex, Claude Code and Muse.
+
+> **Source preview** · The stable download below is v0.2.1. It needs `--require-proxy` on every invocation. In this branch a launcher can set `YIAN_REQUIRE_PROXY=1` for all child invocations. See [the proxy policy](CLI.md#系统代理与认证) and [controlled measurements](https://github.com/TheAxiomWriter/YiAn/blob/feature/host-proxy/docs/bench/README.md).
 
 ## Install without root
 
@@ -53,6 +59,8 @@ Choose with `--profile gemini`, `YIAN_PROFILE` or the executable name `yian-gemi
 
 ## Proxies and sessions
 
+**Source preview only.** Set `YIAN_REQUIRE_PROXY=1` in the trusted launcher. Unset, empty and `0` preserve existing behavior. Other values fail before navigation. A required proxy rules out `--local` and direct fallback, even on a `NO_PROXY` match. A trusted proxy must enforce its own destination rules after DNS resolution. This environment setting only applies to processes that inherit it. Hosts that must enforce egress across programs need network controls.
+
 YiAn reads `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` from its environment, with non-empty lowercase variants taking priority. HTTP and HTTPS proxies may include Basic credentials. Use URL encoding for reserved characters. Trust your proxy and protect the network hop that carries its credentials. Use `--require-proxy` when direct requests must be blocked. Check the redacted configuration before connecting.
 
 ```sh
@@ -67,6 +75,6 @@ Set `LOGIN_URL` to an authorized HTTPS endpoint for the last command. A named se
 
 YiAn implements navigation, extraction, scheduling, the DOM host, event processing and form handling. It uses Go's HTTP and TLS libraries, x/net/html, Cascadia and goja. It supports a subset of classic JavaScript, DOM events, timers and same-origin data loading. It has no layout engine, screenshots, ES module loader or full browser sandbox. Treat page content as untrusted data.
 
-Build on Linux amd64 with Go 1.27.5 using `sh build.sh`. Run `sh scripts/check.sh` with Python 3.11+ and OpenSSL to test and package. See [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), [Dependency inventory](DEPENDENCIES.md) and the [CLI guide in Chinese](CLI.md).
+Build the checked-out branch on Linux amd64 with Go 1.27.5 using `sh build.sh`. Run `sh scripts/check.sh` with Python 3.11+ and OpenSSL to test and package. See [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), [Dependency inventory](DEPENDENCIES.md) and the [CLI guide in Chinese](CLI.md).
 
 The original code is licensed under [MIT](LICENSE). [Third-party notices](THIRD_PARTY.txt) are included in each portable archive.

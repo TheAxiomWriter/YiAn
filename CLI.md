@@ -4,6 +4,14 @@
 
 ## 系统代理与认证
 
+**本分支源码预览**　管理员可在启动服务或调度器中设置 `YIAN_REQUIRE_PROXY=1`。正式版 v0.2.1 单独运行时仍要显式传 `--require-proxy`。
+
+```sh
+YIAN_REQUIRE_PROXY=1 ./yian --config
+```
+
+检查 `proxy.required`。未设置、空值和 `0` 保留原有行为，其他非法值以退出码 2 停止。启用后 `--require-proxy=false` 不能关闭策略，`--local` 会报参数冲突。每次请求都重新选路，包括重定向、脚本、同源 fetch 和表单。未选中代理或命中 `NO_PROXY` 时停止。原有显式本机代理仍可使用。此配置只约束继承它的进程，强制出站控制仍需主机网络策略，受信任的代理须自行检查 DNS 解析后的目标地址。
+
 在已经配置代理的同一个终端、服务或助理进程中运行。易安自动读启动时继承的 `HTTPS_PROXY`、`HTTP_PROXY` 和 `NO_PROXY`，无须把账号密码复制给助理。大小写同时设置时，非空的小写变量优先。按[环境代理匹配规则](https://pkg.go.dev/golang.org/x/net/http/httpproxy)选择每个请求的路径。不会扫描 shell 配置、浏览器设置或密钥库。
 
 ```sh

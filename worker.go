@@ -159,7 +159,7 @@ func limitWorker(mib int) {
 }
 func workerMain() {
 	var j job
-	if json.NewDecoder(os.Stdin).Decode(&j) != nil || j.MiB < 32 || j.MiB > 384 {
+	if json.NewDecoder(os.Stdin).Decode(&j) != nil || j.MiB < 32 || j.MiB > 384 || j.applyProxyPolicy() != "" {
 		os.Exit(125)
 	}
 	limitWorker(j.MiB)
