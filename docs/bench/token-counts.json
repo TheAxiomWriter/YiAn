@@ -1,0 +1,21 @@
+{
+  "tokenizer": "js-tiktoken@1.0.21",
+  "encoding": "o200k_base",
+  "samples": {
+    "full.json": {
+      "chars": 31024,
+      "tokens": 8006,
+      "sha256": "6de8fb87747ff0a8f8a9d1a676f8f426a66de7172c3289b73065dd75d40580ee"
+    },
+    "outline.json": {
+      "chars": 1617,
+      "tokens": 560,
+      "sha256": "6993efaac17b1e88c05fbff96ac14cc8b357204df7c6c7e3bbc2cb21780b2a34"
+    },
+    "section.json": {
+      "chars": 1337,
+      "tokens": 391,
+      "sha256": "172b73e061a4be723ab733d86c7ee2b2f15f4489170c19df0d0f2be8710e796e"
+    }
+  }
+}

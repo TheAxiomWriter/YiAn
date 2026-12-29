@@ -1,0 +1,524 @@
+[
+  {
+    "build": "stable",
+    "binary_sha256": "d75a766e3e601079f9107c6809a2bca34999e9bb8879835a17bd5862624eaff2",
+    "binary_bytes": 17051772,
+    "environment": {
+      "cpu_affinity": [
+        0,
+        1
+      ],
+      "kernel": "6.18.58.1-microsoft-standard-WSL2",
+      "python": "3.12.3",
+      "machine": "x86_64",
+      "cpu.max": "200000 100000",
+      "memory.max": "1887436800",
+      "memory.swap.max": "0"
+    },
+    "profile": "muse",
+    "samples": {
+      "static-1": [
+        {"code":0,"elapsed_ms":11.049,"output_chars":263,"parent_sample_kib":11076,"worker_peak_kib":11460,"tree_sample_kib":22564,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":9.198,"output_chars":265,"parent_sample_kib":11080,"worker_peak_kib":11460,"tree_sample_kib":22712,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":9.022,"output_chars":264,"parent_sample_kib":11120,"worker_peak_kib":11460,"tree_sample_kib":20932,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":10.678,"output_chars":265,"parent_sample_kib":11080,"worker_peak_kib":11588,"tree_sample_kib":22780,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":12.135,"output_chars":264,"parent_sample_kib":11012,"worker_peak_kib":11588,"tree_sample_kib":21528,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.711,"output_chars":265,"parent_sample_kib":11160,"worker_peak_kib":11460,"tree_sample_kib":22604,"max_live":1,"killed":false,"passed":1}
+      ],
+      "js-1": [
+        {"code":0,"elapsed_ms":11.783,"output_chars":253,"parent_sample_kib":11088,"worker_peak_kib":14592,"tree_sample_kib":23384,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.839,"output_chars":253,"parent_sample_kib":11064,"worker_peak_kib":14592,"tree_sample_kib":25596,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":14.292,"output_chars":253,"parent_sample_kib":11028,"worker_peak_kib":14592,"tree_sample_kib":24624,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":12.013,"output_chars":253,"parent_sample_kib":11096,"worker_peak_kib":14780,"tree_sample_kib":24568,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":12.92,"output_chars":253,"parent_sample_kib":11088,"worker_peak_kib":14788,"tree_sample_kib":24636,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":15.556,"output_chars":253,"parent_sample_kib":11020,"worker_peak_kib":14788,"tree_sample_kib":25804,"max_live":1,"killed":false,"passed":1}
+      ],
+      "static-20": [
+        {"code":0,"elapsed_ms":96.609,"output_chars":5322,"parent_sample_kib":11620,"worker_peak_kib":11588,"tree_sample_kib":23300,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":101.445,"output_chars":5318,"parent_sample_kib":11676,"worker_peak_kib":11588,"tree_sample_kib":23360,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":102.919,"output_chars":5320,"parent_sample_kib":11652,"worker_peak_kib":11588,"tree_sample_kib":23320,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":108.734,"output_chars":5321,"parent_sample_kib":11668,"worker_peak_kib":11588,"tree_sample_kib":23324,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":105.491,"output_chars":5314,"parent_sample_kib":11572,"worker_peak_kib":11588,"tree_sample_kib":23288,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":111.781,"output_chars":5322,"parent_sample_kib":11648,"worker_peak_kib":11588,"tree_sample_kib":23344,"max_live":1,"killed":false,"passed":20}
+      ],
+      "js-20": [
+        {"code":0,"elapsed_ms":162.728,"output_chars":5078,"parent_sample_kib":11720,"worker_peak_kib":14788,"tree_sample_kib":26508,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":161.469,"output_chars":5077,"parent_sample_kib":11700,"worker_peak_kib":14788,"tree_sample_kib":26488,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":172.937,"output_chars":5081,"parent_sample_kib":11684,"worker_peak_kib":14788,"tree_sample_kib":26508,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":189.655,"output_chars":5085,"parent_sample_kib":11636,"worker_peak_kib":14788,"tree_sample_kib":26364,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":167.719,"output_chars":5082,"parent_sample_kib":11692,"worker_peak_kib":14788,"tree_sample_kib":26524,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":170.651,"output_chars":5077,"parent_sample_kib":11708,"worker_peak_kib":14788,"tree_sample_kib":26324,"max_live":1,"killed":false,"passed":20}
+      ]
+    },
+    "summary": {
+      "static-1": {
+        "first_ms": 11.049,
+        "warm_runs": 5,
+        "p50_ms": 10.678,
+        "p95_ms": 12.135,
+        "tree_sample_kib": 22780,
+        "worker_peak_kib": 11588
+      },
+      "js-1": {
+        "first_ms": 11.783,
+        "warm_runs": 5,
+        "p50_ms": 12.92,
+        "p95_ms": 15.556,
+        "tree_sample_kib": 25804,
+        "worker_peak_kib": 14788
+      },
+      "static-20": {
+        "first_ms": 96.609,
+        "warm_runs": 5,
+        "p50_ms": 105.491,
+        "p95_ms": 111.781,
+        "tree_sample_kib": 23360,
+        "worker_peak_kib": 11588
+      },
+      "js-20": {
+        "first_ms": 162.728,
+        "warm_runs": 5,
+        "p50_ms": 170.651,
+        "p95_ms": 189.655,
+        "tree_sample_kib": 26524,
+        "worker_peak_kib": 14788
+      }
+    },
+    "method": "New process each trial. First per case reported separately. OS cache not flushed. Warm percentiles use nearest rank. Whole UTF-8 JSON stdout counted in Unicode code points. Sum of CLI and workers VmRSS sampled about every 1 ms, excludes test harness. Short peaks may be missed and shared pages counted twice. Worker peak uses getrusage."
+  },
+  {
+    "build": "policy",
+    "binary_sha256": "234172db956285bb8fbd6eaba7808de6b669a6d690b09ab12bf2718bdd762d84",
+    "binary_bytes": 17051772,
+    "environment": {
+      "cpu_affinity": [
+        0,
+        1
+      ],
+      "kernel": "6.18.58.1-microsoft-standard-WSL2",
+      "python": "3.12.3",
+      "machine": "x86_64",
+      "cpu.max": "200000 100000",
+      "memory.max": "1887436800",
+      "memory.swap.max": "0"
+    },
+    "profile": "muse",
+    "samples": {
+      "static-1": [
+        {"code":0,"elapsed_ms":12.691,"output_chars":265,"parent_sample_kib":11008,"worker_peak_kib":11588,"tree_sample_kib":22712,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":10.409,"output_chars":265,"parent_sample_kib":11168,"worker_peak_kib":11588,"tree_sample_kib":22544,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":8.356,"output_chars":265,"parent_sample_kib":10980,"worker_peak_kib":11588,"tree_sample_kib":21596,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":9.624,"output_chars":265,"parent_sample_kib":11072,"worker_peak_kib":11588,"tree_sample_kib":19176,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.83,"output_chars":265,"parent_sample_kib":11080,"worker_peak_kib":11588,"tree_sample_kib":20656,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":9.489,"output_chars":265,"parent_sample_kib":11000,"worker_peak_kib":11588,"tree_sample_kib":22348,"max_live":1,"killed":false,"passed":1}
+      ],
+      "js-1": [
+        {"code":0,"elapsed_ms":20.25,"output_chars":254,"parent_sample_kib":11016,"worker_peak_kib":14720,"tree_sample_kib":25784,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":19.016,"output_chars":254,"parent_sample_kib":11072,"worker_peak_kib":14660,"tree_sample_kib":25788,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":14.582,"output_chars":253,"parent_sample_kib":11072,"worker_peak_kib":14592,"tree_sample_kib":24408,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":19.477,"output_chars":254,"parent_sample_kib":11072,"worker_peak_kib":14720,"tree_sample_kib":24588,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":21.613,"output_chars":254,"parent_sample_kib":11196,"worker_peak_kib":14528,"tree_sample_kib":24964,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":13.76,"output_chars":253,"parent_sample_kib":11104,"worker_peak_kib":14592,"tree_sample_kib":23336,"max_live":1,"killed":false,"passed":1}
+      ],
+      "static-20": [
+        {"code":0,"elapsed_ms":184.407,"output_chars":5323,"parent_sample_kib":11708,"worker_peak_kib":11588,"tree_sample_kib":23380,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":136.812,"output_chars":5317,"parent_sample_kib":11672,"worker_peak_kib":11588,"tree_sample_kib":23344,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":121.237,"output_chars":5315,"parent_sample_kib":11672,"worker_peak_kib":11588,"tree_sample_kib":23352,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":113.204,"output_chars":5320,"parent_sample_kib":11644,"worker_peak_kib":11588,"tree_sample_kib":23336,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":111.274,"output_chars":5319,"parent_sample_kib":11632,"worker_peak_kib":11588,"tree_sample_kib":23292,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":107.835,"output_chars":5318,"parent_sample_kib":11624,"worker_peak_kib":11588,"tree_sample_kib":23268,"max_live":1,"killed":false,"passed":20}
+      ],
+      "js-20": [
+        {"code":0,"elapsed_ms":164.258,"output_chars":5078,"parent_sample_kib":11728,"worker_peak_kib":14788,"tree_sample_kib":26564,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":155.462,"output_chars":5076,"parent_sample_kib":11676,"worker_peak_kib":14788,"tree_sample_kib":26420,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":156.589,"output_chars":5080,"parent_sample_kib":11648,"worker_peak_kib":14788,"tree_sample_kib":26384,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":153.917,"output_chars":5081,"parent_sample_kib":11676,"worker_peak_kib":14788,"tree_sample_kib":26368,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":150.326,"output_chars":5078,"parent_sample_kib":11664,"worker_peak_kib":14788,"tree_sample_kib":26360,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":152.647,"output_chars":5076,"parent_sample_kib":11684,"worker_peak_kib":14788,"tree_sample_kib":26424,"max_live":1,"killed":false,"passed":20}
+      ]
+    },
+    "summary": {
+      "static-1": {
+        "first_ms": 12.691,
+        "warm_runs": 5,
+        "p50_ms": 9.624,
+        "p95_ms": 11.83,
+        "tree_sample_kib": 22712,
+        "worker_peak_kib": 11588
+      },
+      "js-1": {
+        "first_ms": 20.25,
+        "warm_runs": 5,
+        "p50_ms": 19.016,
+        "p95_ms": 21.613,
+        "tree_sample_kib": 25788,
+        "worker_peak_kib": 14720
+      },
+      "static-20": {
+        "first_ms": 184.407,
+        "warm_runs": 5,
+        "p50_ms": 113.204,
+        "p95_ms": 136.812,
+        "tree_sample_kib": 23380,
+        "worker_peak_kib": 11588
+      },
+      "js-20": {
+        "first_ms": 164.258,
+        "warm_runs": 5,
+        "p50_ms": 153.917,
+        "p95_ms": 156.589,
+        "tree_sample_kib": 26564,
+        "worker_peak_kib": 14788
+      }
+    },
+    "method": "New process each trial. First per case reported separately. OS cache not flushed. Warm percentiles use nearest rank. Whole UTF-8 JSON stdout counted in Unicode code points. Sum of CLI and workers VmRSS sampled about every 1 ms, excludes test harness. Short peaks may be missed and shared pages counted twice. Worker peak uses getrusage."
+  },
+  {
+    "build": "documents",
+    "binary_sha256": "c02674d3b912848f6157769386b2e4789c19a63030f4294d37e9fe1a596b801f",
+    "binary_bytes": 17084540,
+    "environment": {
+      "cpu_affinity": [
+        0,
+        1
+      ],
+      "kernel": "6.18.58.1-microsoft-standard-WSL2",
+      "python": "3.12.3",
+      "machine": "x86_64",
+      "cpu.max": "200000 100000",
+      "memory.max": "1887436800",
+      "memory.swap.max": "0"
+    },
+    "profile": "muse",
+    "samples": {
+      "static-1": [
+        {"code":0,"elapsed_ms":14.776,"output_chars":265,"parent_sample_kib":11272,"worker_peak_kib":11812,"tree_sample_kib":22888,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":13.854,"output_chars":265,"parent_sample_kib":11328,"worker_peak_kib":11556,"tree_sample_kib":22908,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":12.671,"output_chars":265,"parent_sample_kib":11236,"worker_peak_kib":11684,"tree_sample_kib":23064,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":13.365,"output_chars":265,"parent_sample_kib":11512,"worker_peak_kib":11684,"tree_sample_kib":22988,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.283,"output_chars":265,"parent_sample_kib":11248,"worker_peak_kib":11684,"tree_sample_kib":22828,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":10.896,"output_chars":265,"parent_sample_kib":11240,"worker_peak_kib":11812,"tree_sample_kib":19276,"max_live":1,"killed":false,"passed":1}
+      ],
+      "js-1": [
+        {"code":0,"elapsed_ms":13.854,"output_chars":253,"parent_sample_kib":11276,"worker_peak_kib":14756,"tree_sample_kib":26124,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":14.446,"output_chars":253,"parent_sample_kib":11364,"worker_peak_kib":14756,"tree_sample_kib":25924,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":14.586,"output_chars":252,"parent_sample_kib":11280,"worker_peak_kib":14688,"tree_sample_kib":26160,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":13.065,"output_chars":253,"parent_sample_kib":11372,"worker_peak_kib":14628,"tree_sample_kib":26068,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":13.801,"output_chars":253,"parent_sample_kib":11332,"worker_peak_kib":14756,"tree_sample_kib":26140,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":13.113,"output_chars":253,"parent_sample_kib":11300,"worker_peak_kib":14756,"tree_sample_kib":24664,"max_live":1,"killed":false,"passed":1}
+      ],
+      "static-20": [
+        {"code":0,"elapsed_ms":117.853,"output_chars":5319,"parent_sample_kib":11956,"worker_peak_kib":11812,"tree_sample_kib":23752,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":112.467,"output_chars":5318,"parent_sample_kib":11932,"worker_peak_kib":11812,"tree_sample_kib":23696,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":117.965,"output_chars":5318,"parent_sample_kib":11956,"worker_peak_kib":11812,"tree_sample_kib":23832,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":119.435,"output_chars":5320,"parent_sample_kib":11932,"worker_peak_kib":11812,"tree_sample_kib":23696,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":120.863,"output_chars":5318,"parent_sample_kib":11980,"worker_peak_kib":11812,"tree_sample_kib":23804,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":120.379,"output_chars":5320,"parent_sample_kib":11900,"worker_peak_kib":11812,"tree_sample_kib":23708,"max_live":1,"killed":false,"passed":20}
+      ],
+      "js-20": [
+        {"code":0,"elapsed_ms":173.241,"output_chars":5080,"parent_sample_kib":11980,"worker_peak_kib":14876,"tree_sample_kib":26732,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":166.58,"output_chars":5077,"parent_sample_kib":11984,"worker_peak_kib":14876,"tree_sample_kib":26836,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":154.088,"output_chars":5081,"parent_sample_kib":11976,"worker_peak_kib":14884,"tree_sample_kib":26816,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":157.151,"output_chars":5079,"parent_sample_kib":12012,"worker_peak_kib":14872,"tree_sample_kib":26768,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":148.92,"output_chars":5078,"parent_sample_kib":12000,"worker_peak_kib":14884,"tree_sample_kib":26776,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":146.757,"output_chars":5080,"parent_sample_kib":11992,"worker_peak_kib":14884,"tree_sample_kib":26780,"max_live":1,"killed":false,"passed":20}
+      ]
+    },
+    "summary": {
+      "static-1": {
+        "first_ms": 14.776,
+        "warm_runs": 5,
+        "p50_ms": 12.671,
+        "p95_ms": 13.854,
+        "tree_sample_kib": 23064,
+        "worker_peak_kib": 11812
+      },
+      "js-1": {
+        "first_ms": 13.854,
+        "warm_runs": 5,
+        "p50_ms": 13.801,
+        "p95_ms": 14.586,
+        "tree_sample_kib": 26160,
+        "worker_peak_kib": 14756
+      },
+      "static-20": {
+        "first_ms": 117.853,
+        "warm_runs": 5,
+        "p50_ms": 119.435,
+        "p95_ms": 120.863,
+        "tree_sample_kib": 23832,
+        "worker_peak_kib": 11812
+      },
+      "js-20": {
+        "first_ms": 173.241,
+        "warm_runs": 5,
+        "p50_ms": 154.088,
+        "p95_ms": 166.58,
+        "tree_sample_kib": 26836,
+        "worker_peak_kib": 14884
+      }
+    },
+    "method": "New process each trial. First per case reported separately. OS cache not flushed. Warm percentiles use nearest rank. Whole UTF-8 JSON stdout counted in Unicode code points. Sum of CLI and workers VmRSS sampled about every 1 ms, excludes test harness. Short peaks may be missed and shared pages counted twice. Worker peak uses getrusage."
+  },
+  {
+    "build": "documents",
+    "binary_sha256": "c02674d3b912848f6157769386b2e4789c19a63030f4294d37e9fe1a596b801f",
+    "binary_bytes": 17084540,
+    "environment": {
+      "cpu_affinity": [
+        0,
+        1
+      ],
+      "kernel": "6.18.58.1-microsoft-standard-WSL2",
+      "python": "3.12.3",
+      "machine": "x86_64",
+      "cpu.max": "200000 100000",
+      "memory.max": "1887436800",
+      "memory.swap.max": "0"
+    },
+    "profile": "muse",
+    "samples": {
+      "static-1": [
+        {"code":0,"elapsed_ms":10.912,"output_chars":265,"parent_sample_kib":11324,"worker_peak_kib":11556,"tree_sample_kib":22012,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":12.23,"output_chars":265,"parent_sample_kib":11272,"worker_peak_kib":11812,"tree_sample_kib":23036,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.02,"output_chars":265,"parent_sample_kib":11244,"worker_peak_kib":11684,"tree_sample_kib":22844,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":10.385,"output_chars":265,"parent_sample_kib":11308,"worker_peak_kib":11684,"tree_sample_kib":23172,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":9.926,"output_chars":265,"parent_sample_kib":11332,"worker_peak_kib":11684,"tree_sample_kib":21736,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":8.429,"output_chars":265,"parent_sample_kib":11344,"worker_peak_kib":11812,"tree_sample_kib":21648,"max_live":1,"killed":false,"passed":1}
+      ],
+      "js-1": [
+        {"code":0,"elapsed_ms":11.361,"output_chars":253,"parent_sample_kib":11428,"worker_peak_kib":14816,"tree_sample_kib":25868,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.317,"output_chars":253,"parent_sample_kib":11320,"worker_peak_kib":14816,"tree_sample_kib":25168,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":10.488,"output_chars":253,"parent_sample_kib":11224,"worker_peak_kib":14688,"tree_sample_kib":26036,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":12.451,"output_chars":253,"parent_sample_kib":11264,"worker_peak_kib":14756,"tree_sample_kib":26032,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":10.424,"output_chars":253,"parent_sample_kib":11296,"worker_peak_kib":14816,"tree_sample_kib":26172,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.388,"output_chars":253,"parent_sample_kib":11372,"worker_peak_kib":14816,"tree_sample_kib":25784,"max_live":1,"killed":false,"passed":1}
+      ],
+      "static-20": [
+        {"code":0,"elapsed_ms":104.924,"output_chars":5319,"parent_sample_kib":11892,"worker_peak_kib":11812,"tree_sample_kib":23656,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":100.121,"output_chars":5321,"parent_sample_kib":11940,"worker_peak_kib":11812,"tree_sample_kib":23688,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":108.915,"output_chars":5320,"parent_sample_kib":11952,"worker_peak_kib":11812,"tree_sample_kib":23812,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":106.715,"output_chars":5323,"parent_sample_kib":11920,"worker_peak_kib":11812,"tree_sample_kib":23600,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":99.41,"output_chars":5316,"parent_sample_kib":11944,"worker_peak_kib":11812,"tree_sample_kib":23772,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":106.483,"output_chars":5322,"parent_sample_kib":11892,"worker_peak_kib":11812,"tree_sample_kib":23744,"max_live":1,"killed":false,"passed":20}
+      ],
+      "js-20": [
+        {"code":0,"elapsed_ms":142.251,"output_chars":5080,"parent_sample_kib":12012,"worker_peak_kib":14884,"tree_sample_kib":26868,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":182.746,"output_chars":5081,"parent_sample_kib":12028,"worker_peak_kib":14816,"tree_sample_kib":26848,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":184.763,"output_chars":5079,"parent_sample_kib":12012,"worker_peak_kib":14884,"tree_sample_kib":26812,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":177.515,"output_chars":5081,"parent_sample_kib":12004,"worker_peak_kib":14884,"tree_sample_kib":26800,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":179.758,"output_chars":5079,"parent_sample_kib":11984,"worker_peak_kib":14884,"tree_sample_kib":26828,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":175.652,"output_chars":5080,"parent_sample_kib":11988,"worker_peak_kib":14884,"tree_sample_kib":26828,"max_live":1,"killed":false,"passed":20}
+      ]
+    },
+    "summary": {
+      "static-1": {
+        "first_ms": 10.912,
+        "warm_runs": 5,
+        "p50_ms": 10.385,
+        "p95_ms": 12.23,
+        "tree_sample_kib": 23172,
+        "worker_peak_kib": 11812
+      },
+      "js-1": {
+        "first_ms": 11.361,
+        "warm_runs": 5,
+        "p50_ms": 11.317,
+        "p95_ms": 12.451,
+        "tree_sample_kib": 26172,
+        "worker_peak_kib": 14816
+      },
+      "static-20": {
+        "first_ms": 104.924,
+        "warm_runs": 5,
+        "p50_ms": 106.483,
+        "p95_ms": 108.915,
+        "tree_sample_kib": 23812,
+        "worker_peak_kib": 11812
+      },
+      "js-20": {
+        "first_ms": 142.251,
+        "warm_runs": 5,
+        "p50_ms": 179.758,
+        "p95_ms": 184.763,
+        "tree_sample_kib": 26868,
+        "worker_peak_kib": 14884
+      }
+    },
+    "method": "New process each trial. First per case reported separately. OS cache not flushed. Warm percentiles use nearest rank. Whole UTF-8 JSON stdout counted in Unicode code points. Sum of CLI and workers VmRSS sampled about every 1 ms, excludes test harness. Short peaks may be missed and shared pages counted twice. Worker peak uses getrusage."
+  },
+  {
+    "build": "policy",
+    "binary_sha256": "234172db956285bb8fbd6eaba7808de6b669a6d690b09ab12bf2718bdd762d84",
+    "binary_bytes": 17051772,
+    "environment": {
+      "cpu_affinity": [
+        0,
+        1
+      ],
+      "kernel": "6.18.58.1-microsoft-standard-WSL2",
+      "python": "3.12.3",
+      "machine": "x86_64",
+      "cpu.max": "200000 100000",
+      "memory.max": "1887436800",
+      "memory.swap.max": "0"
+    },
+    "profile": "muse",
+    "samples": {
+      "static-1": [
+        {"code":0,"elapsed_ms":11.44,"output_chars":265,"parent_sample_kib":11080,"worker_peak_kib":11588,"tree_sample_kib":22436,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.221,"output_chars":265,"parent_sample_kib":11044,"worker_peak_kib":11588,"tree_sample_kib":22516,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":15.996,"output_chars":266,"parent_sample_kib":11020,"worker_peak_kib":11588,"tree_sample_kib":21628,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":12.328,"output_chars":261,"parent_sample_kib":11072,"worker_peak_kib":11588,"tree_sample_kib":20504,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.009,"output_chars":265,"parent_sample_kib":11072,"worker_peak_kib":11588,"tree_sample_kib":22732,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":10.586,"output_chars":265,"parent_sample_kib":11008,"worker_peak_kib":11588,"tree_sample_kib":21612,"max_live":1,"killed":false,"passed":1}
+      ],
+      "js-1": [
+        {"code":0,"elapsed_ms":11.74,"output_chars":253,"parent_sample_kib":11180,"worker_peak_kib":14788,"tree_sample_kib":25624,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":12.294,"output_chars":252,"parent_sample_kib":11104,"worker_peak_kib":14788,"tree_sample_kib":25880,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.4,"output_chars":253,"parent_sample_kib":11096,"worker_peak_kib":14592,"tree_sample_kib":25588,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":10.884,"output_chars":253,"parent_sample_kib":11040,"worker_peak_kib":14720,"tree_sample_kib":25648,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.363,"output_chars":250,"parent_sample_kib":11308,"worker_peak_kib":14720,"tree_sample_kib":25648,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.092,"output_chars":253,"parent_sample_kib":11072,"worker_peak_kib":14720,"tree_sample_kib":25696,"max_live":1,"killed":false,"passed":1}
+      ],
+      "static-20": [
+        {"code":0,"elapsed_ms":90.375,"output_chars":5316,"parent_sample_kib":11580,"worker_peak_kib":11588,"tree_sample_kib":23288,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":98.638,"output_chars":5322,"parent_sample_kib":11624,"worker_peak_kib":11588,"tree_sample_kib":23328,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":91.695,"output_chars":5319,"parent_sample_kib":11576,"worker_peak_kib":11588,"tree_sample_kib":23256,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":94.116,"output_chars":5318,"parent_sample_kib":11620,"worker_peak_kib":11588,"tree_sample_kib":23316,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":96.446,"output_chars":5313,"parent_sample_kib":11616,"worker_peak_kib":11588,"tree_sample_kib":23252,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":96.492,"output_chars":5318,"parent_sample_kib":11600,"worker_peak_kib":11588,"tree_sample_kib":23272,"max_live":1,"killed":false,"passed":20}
+      ],
+      "js-20": [
+        {"code":0,"elapsed_ms":142.801,"output_chars":5078,"parent_sample_kib":11688,"worker_peak_kib":14788,"tree_sample_kib":26412,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":141.127,"output_chars":5079,"parent_sample_kib":11668,"worker_peak_kib":14788,"tree_sample_kib":26336,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":148.637,"output_chars":5079,"parent_sample_kib":11692,"worker_peak_kib":14788,"tree_sample_kib":26496,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":151.18,"output_chars":5082,"parent_sample_kib":11672,"worker_peak_kib":14788,"tree_sample_kib":26440,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":147.341,"output_chars":5079,"parent_sample_kib":11676,"worker_peak_kib":14788,"tree_sample_kib":26468,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":148.689,"output_chars":5079,"parent_sample_kib":11712,"worker_peak_kib":14788,"tree_sample_kib":26468,"max_live":1,"killed":false,"passed":20}
+      ]
+    },
+    "summary": {
+      "static-1": {
+        "first_ms": 11.44,
+        "warm_runs": 5,
+        "p50_ms": 11.221,
+        "p95_ms": 15.996,
+        "tree_sample_kib": 22732,
+        "worker_peak_kib": 11588
+      },
+      "js-1": {
+        "first_ms": 11.74,
+        "warm_runs": 5,
+        "p50_ms": 11.363,
+        "p95_ms": 12.294,
+        "tree_sample_kib": 25880,
+        "worker_peak_kib": 14788
+      },
+      "static-20": {
+        "first_ms": 90.375,
+        "warm_runs": 5,
+        "p50_ms": 96.446,
+        "p95_ms": 98.638,
+        "tree_sample_kib": 23328,
+        "worker_peak_kib": 11588
+      },
+      "js-20": {
+        "first_ms": 142.801,
+        "warm_runs": 5,
+        "p50_ms": 148.637,
+        "p95_ms": 151.18,
+        "tree_sample_kib": 26496,
+        "worker_peak_kib": 14788
+      }
+    },
+    "method": "New process each trial. First per case reported separately. OS cache not flushed. Warm percentiles use nearest rank. Whole UTF-8 JSON stdout counted in Unicode code points. Sum of CLI and workers VmRSS sampled about every 1 ms, excludes test harness. Short peaks may be missed and shared pages counted twice. Worker peak uses getrusage."
+  },
+  {
+    "build": "stable",
+    "binary_sha256": "d75a766e3e601079f9107c6809a2bca34999e9bb8879835a17bd5862624eaff2",
+    "binary_bytes": 17051772,
+    "environment": {
+      "cpu_affinity": [
+        0,
+        1
+      ],
+      "kernel": "6.18.58.1-microsoft-standard-WSL2",
+      "python": "3.12.3",
+      "machine": "x86_64",
+      "cpu.max": "200000 100000",
+      "memory.max": "1887436800",
+      "memory.swap.max": "0"
+    },
+    "profile": "muse",
+    "samples": {
+      "static-1": [
+        {"code":0,"elapsed_ms":8.457,"output_chars":265,"parent_sample_kib":11076,"worker_peak_kib":11588,"tree_sample_kib":21972,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":8.555,"output_chars":263,"parent_sample_kib":11020,"worker_peak_kib":11588,"tree_sample_kib":22376,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":10.248,"output_chars":265,"parent_sample_kib":11016,"worker_peak_kib":11588,"tree_sample_kib":22396,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":9.001,"output_chars":265,"parent_sample_kib":11080,"worker_peak_kib":11588,"tree_sample_kib":21692,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":8.737,"output_chars":265,"parent_sample_kib":11004,"worker_peak_kib":11460,"tree_sample_kib":20964,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":8.477,"output_chars":264,"parent_sample_kib":10996,"worker_peak_kib":11460,"tree_sample_kib":21600,"max_live":1,"killed":false,"passed":1}
+      ],
+      "js-1": [
+        {"code":0,"elapsed_ms":12.498,"output_chars":253,"parent_sample_kib":11016,"worker_peak_kib":14720,"tree_sample_kib":24540,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.706,"output_chars":252,"parent_sample_kib":11092,"worker_peak_kib":14592,"tree_sample_kib":24904,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.246,"output_chars":253,"parent_sample_kib":11040,"worker_peak_kib":14720,"tree_sample_kib":24684,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":12.007,"output_chars":252,"parent_sample_kib":11008,"worker_peak_kib":14720,"tree_sample_kib":24552,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.972,"output_chars":253,"parent_sample_kib":10992,"worker_peak_kib":14720,"tree_sample_kib":24500,"max_live":1,"killed":false,"passed":1},
+        {"code":0,"elapsed_ms":11.493,"output_chars":253,"parent_sample_kib":11236,"worker_peak_kib":14720,"tree_sample_kib":24844,"max_live":1,"killed":false,"passed":1}
+      ],
+      "static-20": [
+        {"code":0,"elapsed_ms":98.555,"output_chars":5316,"parent_sample_kib":11612,"worker_peak_kib":11588,"tree_sample_kib":23324,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":103.583,"output_chars":5319,"parent_sample_kib":11624,"worker_peak_kib":11588,"tree_sample_kib":23296,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":102.052,"output_chars":5318,"parent_sample_kib":11636,"worker_peak_kib":11588,"tree_sample_kib":23296,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":108.546,"output_chars":5321,"parent_sample_kib":11568,"worker_peak_kib":11592,"tree_sample_kib":23228,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":103.219,"output_chars":5319,"parent_sample_kib":11644,"worker_peak_kib":11588,"tree_sample_kib":23252,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":99.841,"output_chars":5316,"parent_sample_kib":11672,"worker_peak_kib":11588,"tree_sample_kib":23260,"max_live":1,"killed":false,"passed":20}
+      ],
+      "js-20": [
+        {"code":0,"elapsed_ms":144.973,"output_chars":5081,"parent_sample_kib":11684,"worker_peak_kib":14788,"tree_sample_kib":26416,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":148.788,"output_chars":5081,"parent_sample_kib":11728,"worker_peak_kib":14788,"tree_sample_kib":26484,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":144.622,"output_chars":5075,"parent_sample_kib":11704,"worker_peak_kib":14788,"tree_sample_kib":26476,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":145.226,"output_chars":5076,"parent_sample_kib":11688,"worker_peak_kib":14788,"tree_sample_kib":26452,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":145.075,"output_chars":5078,"parent_sample_kib":11696,"worker_peak_kib":14788,"tree_sample_kib":26480,"max_live":1,"killed":false,"passed":20},
+        {"code":0,"elapsed_ms":149.891,"output_chars":5076,"parent_sample_kib":11680,"worker_peak_kib":14788,"tree_sample_kib":26520,"max_live":1,"killed":false,"passed":20}
+      ]
+    },
+    "summary": {
+      "static-1": {
+        "first_ms": 8.457,
+        "warm_runs": 5,
+        "p50_ms": 8.737,
+        "p95_ms": 10.248,
+        "tree_sample_kib": 22396,
+        "worker_peak_kib": 11588
+      },
+      "js-1": {
+        "first_ms": 12.498,
+        "warm_runs": 5,
+        "p50_ms": 11.706,
+        "p95_ms": 12.007,
+        "tree_sample_kib": 24904,
+        "worker_peak_kib": 14720
+      },
+      "static-20": {
+        "first_ms": 98.555,
+        "warm_runs": 5,
+        "p50_ms": 103.219,
+        "p95_ms": 108.546,
+        "tree_sample_kib": 23324,
+        "worker_peak_kib": 11592
+      },
+      "js-20": {
+        "first_ms": 144.973,
+        "warm_runs": 5,
+        "p50_ms": 145.226,
+        "p95_ms": 149.891,
+        "tree_sample_kib": 26520,
+        "worker_peak_kib": 14788
+      }
+    },
+    "method": "New process each trial. First per case reported separately. OS cache not flushed. Warm percentiles use nearest rank. Whole UTF-8 JSON stdout counted in Unicode code points. Sum of CLI and workers VmRSS sampled about every 1 ms, excludes test harness. Short peaks may be missed and shared pages counted twice. Worker peak uses getrusage."
+  }
+]

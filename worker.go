@@ -23,6 +23,9 @@ func millis(start time.Time) float64 { return float64(time.Since(start).Microsec
 func navigate(j job) (r result) {
 	started := time.Now()
 	r = result{Mode: j.Mode, URL: j.URL}
+	if j.readingMode() {
+		defer r.redactSources()
+	}
 	defer func() {
 		if recover() != nil {
 			r.fail("page_panic", errors.New("isolated page aborted"))
@@ -76,7 +79,9 @@ func navigate(j job) (r result) {
 			p.Title = cut(plain(first(p.root, "title")), 400)
 			gate = p.challenge()
 		}
-		p.describeForms()
+		if !j.readingMode() {
+			p.describeForms()
+		}
 		selectErr := p.extract()
 		reached := step > 0 && j.Expect != "" && strings.Contains(r.Text, j.Expect)
 		if j.Interactive && (gate == "manual_required" || gate == "access_denied" || (gate == "" && len(p.Forms) > 0 && !reached)) {
@@ -126,7 +131,7 @@ func navigate(j job) (r result) {
 			r.fail("expect", errors.New("required text missing"))
 			return
 		}
-		if r.Text == "" && len(r.Forms) == 0 {
+		if r.Text == "" && len(r.Forms) == 0 && len(r.Outline) == 0 {
 			r.fail("empty", errors.New("no readable content"))
 			return
 		}
@@ -177,6 +182,9 @@ func superviseUntil(j job, interrupted <-chan os.Signal) (r result) {
 	start := time.Now()
 	defer func() { r.WallMS = millis(start) }()
 	r = result{URL: j.URL, Mode: j.Mode}
+	if j.readingMode() {
+		defer r.redactSources()
+	}
 	if _, err := parseURL(j.URL); err != nil {
 		r.URL = ""
 		r.fail("url", err)

@@ -111,8 +111,11 @@ func main() {
 	flag.BoolVar(&showConfig, "config", false, "显示本次资源配置，不访问网页")
 	flag.StringVar(&name, "profile", defaultProfile(), "资源预设 muse / gemini / dot")
 	flag.StringVar(&j.Mode, "mode", "static", "static 不运行脚本，js 仅用于信任页面")
-	flag.StringVar(&j.Format, "format", "text", "text / md / json / jsonl")
+	flag.StringVar(&j.Format, "format", "text", "text / md / doc-md / json / jsonl")
 	flag.StringVar(&j.Select, "select", "", "提取匹配的 CSS 节点")
+	flag.BoolVar(&j.WantOutline, "outline", false, "仅列出可见 h1–h3 目录（JSON 或 JSONL）")
+	flag.Func("section", "按目录序号精读章节（从 1 开始）", j.setSection)
+	flag.Func("if-content-sha256", "精读时要求目录页的内容摘要仍匹配", j.setContentHash)
 	flag.StringVar(&j.Expect, "expect", "", "正文必须包含指定文字")
 	flag.StringVar(&j.Click, "click", "", "JS 模式触发匹配元素的 click 事件")
 	flag.StringVar(&j.Session, "session", "", "独立会话名，仅同源，Cookie 明文保存")
@@ -144,11 +147,25 @@ func main() {
 	if j.Mode != "static" && j.Mode != "js" {
 		die("unknown mode")
 	}
-	if j.Format != "json" && j.Format != "jsonl" && j.Format != "text" && j.Format != "md" {
+	if j.Format != "json" && j.Format != "jsonl" && j.Format != "text" && !j.markdown() {
 		die("unknown format")
 	}
 	if j.Click != "" && j.Mode != "js" {
 		die("--click requires --mode js")
+	}
+	if j.WantOutline {
+		explicitFormat := false
+		flag.Visit(func(f *flag.Flag) {
+			if f.Name == "format" {
+				explicitFormat = true
+			}
+		})
+		if !explicitFormat {
+			j.Format = "json"
+		}
+	}
+	if msg := j.checkReadingMode(); msg != "" {
+		die(msg)
 	}
 	j.CPU = pr.cpu
 	if jobs == 0 {

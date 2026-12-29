@@ -29,6 +29,9 @@ type job struct {
 	EnvProxy                                                  proxySettings
 	RequireProxy                                              bool
 	NoRedirect                                                bool
+	WantOutline                                               bool
+	Section                                                   int
+	IfContentSHA256                                           string
 	Proxy                                                     string
 	CPU                                                       int
 	URL, Mode, Format, Select, Expect, Click, Session, Submit string
@@ -39,26 +42,30 @@ type job struct {
 }
 
 type result struct {
-	Redirects int        `json:"redirects"`
-	Proxied   int        `json:"proxied_requests,omitempty"`
-	OK        bool       `json:"ok"`
-	URL       string     `json:"url"`
-	Final     string     `json:"final_url,omitempty"`
-	Status    int        `json:"status,omitempty"`
-	Mode      string     `json:"mode"`
-	Title     string     `json:"title,omitempty"`
-	Text      string     `json:"text,omitempty"`
-	Links     []link     `json:"links,omitempty"`
-	Forms     []formInfo `json:"forms,omitempty"`
-	Signals   []string   `json:"warnings,omitempty"`
-	Error     string     `json:"error,omitempty"`
-	Detail    string     `json:"detail,omitempty"`
-	Requests  int        `json:"requests"`
-	Bytes     int        `json:"bytes"`
-	Scripts   int        `json:"scripts,omitempty"`
-	PageMS    float64    `json:"page_ms"`
-	WallMS    float64    `json:"wall_ms"`
-	RSS       int64      `json:"worker_peak_kib"`
+	StructuredData   []string      `json:"structured_data,omitempty"`
+	Redirects        int           `json:"redirects"`
+	Proxied          int           `json:"proxied_requests,omitempty"`
+	OK               bool          `json:"ok"`
+	URL              string        `json:"url"`
+	Final            string        `json:"final_url,omitempty"`
+	Status           int           `json:"status,omitempty"`
+	Mode             string        `json:"mode"`
+	Title            string        `json:"title,omitempty"`
+	Text             string        `json:"text,omitempty"`
+	Outline          []outlineItem `json:"outline,omitempty"`
+	OutlineTruncated bool          `json:"outline_truncated,omitempty"`
+	ContentSHA256    string        `json:"content_sha256,omitempty"`
+	Links            []link        `json:"links,omitempty"`
+	Forms            []formInfo    `json:"forms,omitempty"`
+	Signals          []string      `json:"warnings,omitempty"`
+	Error            string        `json:"error,omitempty"`
+	Detail           string        `json:"detail,omitempty"`
+	Requests         int           `json:"requests"`
+	Bytes            int           `json:"bytes"`
+	Scripts          int           `json:"scripts,omitempty"`
+	PageMS           float64       `json:"page_ms"`
+	WallMS           float64       `json:"wall_ms"`
+	RSS              int64         `json:"worker_peak_kib"`
 }
 type link struct {
 	Text string `json:"text"`

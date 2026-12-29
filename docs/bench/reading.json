@@ -1,0 +1,38 @@
+{
+  "environment": {
+    "cpu_affinity": [
+      0,
+      1
+    ],
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "python": "3.12.3",
+    "machine": "x86_64",
+    "cpu.max": "200000 100000",
+    "memory.max": "1887436800",
+    "memory.swap.max": "0"
+  },
+  "samples": {
+    "full": {
+      "chars": 31024,
+      "utf8_bytes": 31024,
+      "worker_peak_kib": 12324,
+      "wall_ms": 7.424
+    },
+    "outline": {
+      "chars": 1616,
+      "utf8_bytes": 1616,
+      "worker_peak_kib": 12196,
+      "wall_ms": 6.711
+    },
+    "section": {
+      "chars": 1336,
+      "utf8_bytes": 1336,
+      "worker_peak_kib": 12068,
+      "wall_ms": 6.608
+    }
+  },
+  "target": 21,
+  "assertions_passed": true,
+  "fixture_sha256": "f7ffda2d731d8d7b128527e0aa50a4984b901a1deb1ffcfe66a8b2bbea4edebf",
+  "binary_sha256": "c02674d3b912848f6157769386b2e4789c19a63030f4294d37e9fe1a596b801f"
+}
