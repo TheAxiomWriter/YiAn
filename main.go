@@ -9,12 +9,12 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
-	"strconv"
 	"strings"
-	"sync"
+	"syscall"
 	"time"
 
 	"golang.org/x/term"
@@ -39,35 +39,6 @@ func defaultProfile() string {
 		}
 	}
 	return "muse"
-}
-
-// Profiles set defaults. Reduce parallelism if other applications
-// consume memory. Do not count swap as spare RAM.
-func capacity(wanted, mib int) int {
-	if wanted <= 1 {
-		return 1
-	}
-	available := int64(1 << 30)
-	if b, e := os.ReadFile("/proc/meminfo"); e == nil {
-		for _, line := range strings.Split(string(b), "\n") {
-			if strings.HasPrefix(line, "MemAvailable:") {
-				k, _ := strconv.ParseInt(strings.Fields(line)[1], 10, 64)
-				if k > 0 {
-					available = k / 1024
-				}
-				break
-			}
-		}
-	}
-	read := func(path string) int64 {
-		b, _ := os.ReadFile(path)
-		n, _ := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
-		return n
-	}
-	if cap := read("/sys/fs/cgroup/memory.max"); cap > 0 {
-		available = min(available, (cap-read("/sys/fs/cgroup/memory.current"))>>20)
-	}
-	return max(1, min(wanted, int((available-160)/int64(mib+24))))
 }
 
 func die(msg string) {
@@ -151,7 +122,8 @@ func main() {
 	flag.BoolVar(&j.Links, "links", false, "JSON 附带正文链接")
 	flag.BoolVar(&j.Local, "local", false, "仅访问本机回环地址，用于自测")
 	flag.StringVar(&j.Proxy, "proxy", "", "覆盖系统代理，仅接受无凭据的 http://127.0.0.1:端口；账号密码请使用 HTTPS_PROXY / HTTP_PROXY 环境变量")
-	flag.BoolVar(&j.RequireProxy, "require-proxy", false, "所有请求必须通过代理，未配置或匹配 NO_PROXY 时停止")
+	flag.BoolVar(&j.RequireProxy, "require-proxy", false, "强制代理，未配置或命中 NO_PROXY 时停止。代理必须在解析后阻止内网地址")
+	flag.BoolVar(&j.NoRedirect, "no-redirect", false, "拒绝所有 HTTP 重定向（包括子资源）")
 	flag.StringVar(&batch, "batch", "", "每行一个网址，- 表示 stdin")
 	flag.IntVar(&jobs, "j", 0, "并发数，静态最多 4，动态最多 2")
 	flag.IntVar(&j.MiB, "mem", 0, "每个工作进程 RSS 监控阈值 MiB")
@@ -289,8 +261,11 @@ func main() {
 		if e != nil {
 			die("cannot read terminal state")
 		}
-		r := supervise(jobURL(j, urls[0]))
+		stopping := make(chan os.Signal, 1)
+		signal.Notify(stopping, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+		r := superviseUntil(jobURL(j, urls[0]), stopping)
 		_ = term.Restore(int(t.Fd()), saved)
+		signal.Stop(stopping)
 		t.Close()
 		printResult(r, j.Format, false, true)
 		if !r.OK {
@@ -303,25 +278,14 @@ func main() {
 		fmt.Println("[")
 	}
 	failed := false
-	// Bounded windows keep output in input order, including failed entries.
-	for i := 0; i < len(urls); {
-		active := min(len(urls)-i, capacity(jobs, j.MiB))
-		window := urls[i : i+active]
-		results := make([]result, len(window))
-		var wg sync.WaitGroup
-		for k, raw := range window {
-			wg.Add(1)
-			go func() { defer wg.Done(); results[k] = supervise(jobURL(j, raw)) }()
-		}
-		wg.Wait()
-		for k, r := range results {
-			printResult(r, j.Format, array, i+k == 0)
+	ordered(len(urls), jobs, func() int { return capacity(jobs, j.MiB) },
+		func(i int) result { return supervise(jobURL(j, urls[i])) },
+		func(i int, r result) {
+			printResult(r, j.Format, array, i == 0)
 			if !r.OK {
 				failed = true
 			}
-		}
-		i += active
-	}
+		})
 	if array && j.Format == "json" {
 		fmt.Println("]")
 	}

@@ -42,6 +42,56 @@ func (p *page) formTarget(n *html.Node) (*url.URL, string, error) {
 	}
 	return target, method, nil
 }
+func formControls(form *html.Node) []*html.Node {
+	var controls []*html.Node
+	for _, c := range query(form, "input[name],textarea[name],select[name]") {
+		if attr(c, "name") == "" || has(c, "disabled") || has(c, "form") || disabledByFieldset(c) {
+			continue
+		}
+		switch strings.ToLower(attr(c, "type")) {
+		case "file", "submit", "button", "image", "reset":
+			continue
+		}
+		controls = append(controls, c)
+	}
+	return controls
+}
+
+func disabledByFieldset(c *html.Node) bool {
+	for child, parent := c, c.Parent; parent != nil; child, parent = parent, parent.Parent {
+		if parent.Data != "fieldset" || !has(parent, "disabled") {
+			continue
+		}
+		// Only the first direct legend is exempt.
+		for n := parent.FirstChild; n != nil; n = n.NextSibling {
+			if n.Type == html.ElementNode && n.Data == "legend" {
+				if n != child {
+					return true
+				}
+				break
+			}
+		}
+		if child.Data != "legend" {
+			return true
+		}
+	}
+	return false
+}
+
+func promptedControls(form *html.Node) []*html.Node {
+	seen := map[string]bool{}
+	var out []*html.Node
+	for _, c := range formControls(form) {
+		k := attr(c, "name")
+		if strings.EqualFold(attr(c, "type"), "hidden") || seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, c)
+	}
+	return out
+}
+
 func (p *page) describeForms() {
 	p.Forms = nil
 	for i, n := range query(p.root, "form") {
@@ -57,15 +107,12 @@ func (p *page) describeForms() {
 		} else {
 			f.Action = "unavailable"
 		}
-		for _, c := range query(n, "input[name],textarea[name],select[name]") {
+		for _, c := range promptedControls(n) {
 			if len(f.Fields) >= 32 {
 				break
 			}
 			k := attr(c, "name")
 			typ := strings.ToLower(attr(c, "type"))
-			if typ == "hidden" || typ == "submit" || has(c, "disabled") {
-				continue
-			}
 			if typ == "" {
 				typ = c.Data
 			}
@@ -82,7 +129,7 @@ func (p *page) challenge() string {
 		return "access_denied"
 	}
 	title := strings.ToLower(p.Title)
-	for _, m := range []string{"just a moment", "verify you are human", "attention required", "human verification", "security check", "安全验证", "人机验证", "验证码", "captcha", "checking your browser"} {
+	for _, m := range []string{"just a moment", "verify you are human", "attention required", "human verification", "安全验证", "人机验证", "checking your browser"} {
 		if strings.Contains(title, m) {
 			return "manual_required"
 		}
@@ -108,9 +155,20 @@ func (p *page) challenge() string {
 			return "manual_required"
 		}
 	}
-	if first(p.root, `.g-recaptcha,.h-captcha,.cf-turnstile,#challenge-form,[data-sitekey],iframe[src*="captcha"],input[autocomplete="one-time-code"]`) != nil {
+	if first(p.root, `#challenge-form,input[autocomplete="one-time-code"]`) != nil {
 		return "manual_required"
 	}
+	// A technical article can mention CAPTCHA or embed a comment widget.
+	// Only allow static reading of independent, substantial article text.
+	// Never relax verification for scripts, sessions, forms or short pages.
+	weakTitle := strings.Contains(title, "captcha") || strings.Contains(title, "验证码") || strings.Contains(title, "security check")
+	widgets := query(p.root, `.g-recaptcha,.h-captcha,.cf-turnstile,[data-sitekey],iframe[src*="captcha"]`)
+	for _, el := range widgets {
+		if !inFooter(el) {
+			return "manual_required"
+		}
+	}
+	widget := len(widgets) > 0
 	for _, el := range query(p.root, "input,iframe,script[src]") {
 		s := strings.ToLower(attr(el, "name") + " " + attr(el, "id") + " " + attr(el, "src"))
 		if strings.EqualFold(attr(el, "name"), "otp") || strings.EqualFold(attr(el, "id"), "otp") {
@@ -118,8 +176,20 @@ func (p *page) challenge() string {
 		}
 		for _, k := range []string{"captcha", "cf-chl", "turnstile", "challenge-platform", "one_time_code", "verification_code", "otp_code", "otp-code"} {
 			if strings.Contains(s, k) {
+				if (k == "captcha" || k == "turnstile") && inFooter(el) && el.Data != "input" {
+					widget = true
+					continue
+				}
 				return "manual_required"
 			}
+		}
+	}
+	if weakTitle || widget {
+		if p.Status != 200 || p.job.Mode != "static" || p.Interactive || p.Submit != "" || p.Session != "" || !articleText(p.root) {
+			return "manual_required"
+		}
+		if widget {
+			p.warn("captcha_widget_present")
 		}
 	}
 	if p.Status == 503 {
@@ -127,24 +197,78 @@ func (p *page) challenge() string {
 	}
 	return ""
 }
+func inFooter(el *html.Node) bool {
+	for n := el.Parent; n != nil; n = n.Parent {
+		if n.Data == "footer" || attr(n, "role") == "contentinfo" {
+			return true
+		}
+	}
+	return false
+}
+
+func articleText(root *html.Node) bool {
+	var size int
+	var visit func(*html.Node, bool)
+	visit = func(n *html.Node, prose bool) {
+		if noise(n) || n.Data == "form" || size >= 800 {
+			return
+		}
+		if n.Type == html.ElementNode && (n.Data == "article" || n.Data == "main" || attr(n, "role") == "main") {
+			prose = true
+		}
+		if prose && n.Type == html.TextNode {
+			size += len(flatten(n.Data))
+		}
+		for c := n.FirstChild; c != nil && size < 800; c = c.NextSibling {
+			visit(c, prose)
+		}
+	}
+	visit(root, false)
+	return size >= 800
+}
+
 func formValues(n *html.Node, fields map[string]string, post bool) (url.Values, error) {
 	values := url.Values{}
 	seen := map[string]bool{}
-	for _, c := range query(n, "input[name],select[name],textarea[name]") {
+	controls := formControls(n)
+	checks := map[string]bool{}
+	for _, c := range controls {
+		if strings.EqualFold(attr(c, "type"), "checkbox") {
+			checks[attr(c, "name")] = true
+		}
+	}
+	for _, c := range controls {
 		k := attr(c, "name")
-		if k == "" || has(c, "disabled") || has(c, "form") {
-			continue
-		}
 		typ := strings.ToLower(attr(c, "type"))
-		if typ == "file" || typ == "submit" || typ == "button" || typ == "image" || typ == "reset" {
-			continue
-		}
 		if (typ == "password" || attr(c, "autocomplete") == "one-time-code") && !post {
 			return nil, errors.New("refusing sensitive GET form")
 		}
 		if val, ok := fields[k]; ok {
 			if typ == "hidden" {
-				return nil, errors.New("hidden fields cannot be overridden")
+				if !checks[k] {
+					return nil, errors.New("hidden fields cannot be overridden")
+				}
+				// Keep a framework's hidden fallback in document order.
+				values.Add(k, attr(c, "value"))
+				continue
+			}
+			if typ == "checkbox" || typ == "radio" {
+				if val == "" {
+					seen[k] = true
+					continue
+				}
+				actual := attr(c, "value")
+				if !has(c, "value") {
+					actual = "on"
+				}
+				if actual == val && !seen[k] {
+					values.Add(k, actual)
+					seen[k] = true
+				}
+				continue
+			}
+			if checks[k] {
+				return nil, errors.New("ambiguous form field")
 			}
 			values.Set(k, val)
 			seen[k] = true
@@ -218,10 +342,18 @@ func (p *page) submitForm(n *html.Node, fields map[string]string) error {
 }
 
 // Dialog uses the controlling terminal, never stdout, argv or an account store.
-func (p *page) human() (bool, error) {
+type humanAction int
+
+const (
+	humanCancel humanAction = iota
+	humanContinue
+	humanDone
+)
+
+func (p *page) human(canFinish bool) (humanAction, error) {
 	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
 	if err != nil {
-		return false, errors.New("interactive mode needs a controlling terminal")
+		return humanCancel, errors.New("interactive mode needs a controlling terminal")
 	}
 	defer tty.Close()
 	prompt := func(s string) (string, error) {
@@ -242,37 +374,39 @@ func (p *page) human() (bool, error) {
 	for _, f := range p.Forms {
 		fmt.Fprintf(tty, "[%d] %s %q %q\n", f.Index, f.Method, f.Action, f.Fields)
 	}
-	answer, err := prompt("填表请输入编号，站外确认后输入 r 重新 GET，其他键停止。输入不回显 > ")
+	if canFinish {
+		fmt.Fprintln(tty, "确认接受当前页请输入 d。")
+	}
+	answer, err := prompt("填表请输入编号，站外确认后输入 r 重新 GET，q 取消。输入不回显 > ")
 	if err != nil {
-		return false, err
+		return humanCancel, err
+	}
+	if canFinish && (answer == "d" || answer == "done") {
+		return humanDone, nil
 	}
 	if answer == "r" {
-		return true, p.load(p.current, "", false, true)
+		return humanContinue, p.load(p.current, "", false, true)
 	}
 	i, err := strconv.Atoi(answer)
 	if err != nil || i < 0 || i >= len(p.Forms) {
-		return false, nil
+		return humanCancel, nil
 	}
 	form := query(p.root, "form")[i]
 	dest, m, e := p.formTarget(form)
 	if e != nil {
-		return false, e
+		return humanCancel, e
 	}
 	values := map[string]string{}
 	count := 0
-	for _, c := range query(form, "input[name],textarea[name],select[name]") {
-		typ := strings.ToLower(attr(c, "type"))
+	for _, c := range promptedControls(form) {
 		k := attr(c, "name")
-		if k == "" || has(c, "disabled") || typ == "hidden" || typ == "button" || typ == "submit" || typ == "reset" || typ == "file" || typ == "image" {
-			continue
-		}
 		count++
 		if count > 32 {
-			return false, errors.New("too many fields")
+			return humanCancel, errors.New("too many fields")
 		}
 		val, e := prompt(fmt.Sprintf("字段 %q（留空保留默认） > ", cut(clean(k), 80)))
 		if e != nil {
-			return false, e
+			return humanCancel, e
 		}
 		if val != "" {
 			values[k] = val
@@ -280,7 +414,7 @@ func (p *page) human() (bool, error) {
 	}
 	yes, e := prompt(fmt.Sprintf("确认 %s 到 %q，输入 yes 发送 > ", m, origin(dest)+dest.EscapedPath()))
 	if e != nil || yes != "yes" {
-		return false, e
+		return humanCancel, e
 	}
-	return true, p.submitForm(form, values)
+	return humanContinue, p.submitForm(form, values)
 }

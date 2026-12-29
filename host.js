@@ -55,8 +55,61 @@
       return !ev.defaultPrevented
     }
   }
+  // A live view of inline declarations, without a computed style engine.
+  const styles = new WeakMap()
+  function inlineStyle(el) {
+    const css = () => el.getAttribute("style") || ""
+    const key = k => k.startsWith("--") ? k : k.toLowerCase()
+    const prop = k => k.startsWith("--") ? k : k.replace(/[A-Z]/g, c => "-" + c.toLowerCase())
+    function declarations() {
+      const s = css(), out = new Map()
+      let start = 0, depth = 0, quote = ""
+      for (let i = 0; i <= s.length; i++) {
+        const c = s[i]
+        if (c === "\\") { i++; continue }
+        if (quote) { if (c === quote) quote = ""; continue }
+        if (c === '"' || c === "'") quote = c
+        else if (c === "(") depth++
+        else if (c === ")" && depth) depth--
+        else if ((!depth && c === ";") || i === s.length) {
+          const part = s.slice(start, i), j = part.indexOf(":")
+          if (j > 0) out.set(key(part.slice(0,j).trim()), part.slice(j+1).trim())
+          start = i+1
+        }
+      }
+      return out
+    }
+    const api = Object.create(null)
+    api.getPropertyValue = name => (declarations().get(key(String(name))) || "").replace(/\s*!important\s*$/i,"")
+    api.setProperty = (name, value, priority) => {
+      const props = declarations(), k = key(String(name)), v = value == null ? "" : String(value).trim()
+      if (!v) props.delete(k)
+      else props.set(k, v + (String(priority).toLowerCase() === "important" ? " !important" : ""))
+      el.setAttribute("style", Array.from(props, ([k,v]) => k + ": " + v + ";").join(" "))
+    }
+    api.removeProperty = name => {
+      const prev = api.getPropertyValue(name)
+      api.setProperty(name, "")
+      return prev
+    }
+    return new Proxy(api, {
+      get(target,k) {
+        if (typeof k !== "string" || k in target) return target[k]
+        return k === "cssText" ? css() : api.getPropertyValue(prop(k))
+      },
+      set(_,k,v) {
+        if (k === "cssText") el.setAttribute("style", v == null ? "" : v)
+        else if (typeof k === "string") api.setProperty(prop(k),v)
+        return true
+      }
+    })
+  }
   class Element extends Target {
-    constructor() { super(); this.style = Object.create(null) }
+    get style() {
+      if (!styles.has(this)) styles.set(this, inlineStyle(this))
+      return styles.get(this)
+    }
+    set style(v) { this.style.cssText = v }
     get nodeName() { return op(this, "name") }
     get nodeType() { return op(this, "type") }
     get tagName() { return this.nodeType === 1 ? this.nodeName : undefined }
@@ -111,7 +164,7 @@
     querySelector(s) { return node(op(this,"one",String(s))) }
     querySelectorAll(s) { return collection(op(this,"all",String(s))) }
     getElementsByTagName(s) { return this.querySelectorAll(s) }
-    getElementsByClassName(s) { return this.querySelectorAll("." + String(s).trim().split(/\s+/).join(".")) }
+    getElementsByClassName(s) { return collection(op(this, "byclass", String(s))) }
     matches(s) { return op(this,"match",String(s)) }
     closest(s) { for (let t = this; t; t = t.parentElement) if (t.matches(s)) return t; return null }
     contains(n) { for (let t = n; t; t = t.parentNode) if (t === this) return true; return false }
@@ -125,9 +178,13 @@
     replaceChild(n, old) { this.insertBefore(n,old); return this.removeChild(old) }
     replaceChildren(...args) { this.textContent = ""; this.append(...args) }
     insertAdjacentHTML(pos, html) {
-      if (pos === "beforeend") op(this,"appendHTML",String(html))
-      else if (pos === "afterbegin") this.innerHTML = String(html) + this.innerHTML
-      else throw Error("unsupported position")
+      switch (String(pos).toLowerCase()) {
+        case "beforeend": return op(this,"appendHTML",String(html))
+        case "afterbegin": return op(this,"prependHTML",String(html))
+        case "beforebegin": return op(this,"beforeHTML",String(html))
+        case "afterend": return op(this,"afterHTML",String(html))
+        default: throw Error("unsupported position")
+      }
     }
     cloneNode(deep) {
       if (this.nodeType === 3) return doc.createTextNode(this.textContent)
@@ -182,30 +239,61 @@
     if (typeof fn !== "function") throw TypeError("function required")
     return schedule(() => fn(...args), Math.min(60000,Math.max(0,Number(ms)||0)), repeat)
   }
+  function acceptValue(name, value) {
+    if (String(name).toLowerCase() !== "accept") throw Error("only Accept supported")
+    return String(value)
+  }
   async function fetch(url, opts) {
-    if (opts && ((opts.method || "GET").toUpperCase() !== "GET" || opts.body || opts.headers || opts.credentials === "omit"))
+    if (opts && ((opts.method || "GET").toUpperCase() !== "GET" || opts.body != null || opts.credentials === "omit"))
       throw Error("only simple same-origin GET supported")
-    const res = JSON.parse(read(String(url)))
+    const headers = opts && opts.headers
+    const pairs = Array.isArray(headers) ? headers : Object.entries(headers || {})
+    const accept = pairs.map(([k,v]) => acceptValue(k,v)).join(", ")
+    const res = JSON.parse(read(String(url), accept))
     return {
       status:res.status, ok:res.status >= 200 && res.status < 300, url:res.url,
+      headers:{get:name => String(name).toLowerCase() === "content-type" ? res.contentType || null : null},
       text:async () => res.text, json:async () => JSON.parse(res.text)
     }
   }
   class XMLHttpRequest extends Target {
     open(method,url,async) {
       if (String(method).toUpperCase() !== "GET" || async === false) throw Error("only async GET supported")
-      this.url = url; this.readyState = 1
+      this.url = url; this.readyState = 1; this.status = 0
+      this.pending = null; this.accept = []; this.headers = null
+    }
+    setRequestHeader(name,value) {
+      if (this.readyState !== 1 || this.pending) throw Error("not ready")
+      this.accept.push(acceptValue(name,value))
+    }
+    getResponseHeader(name) { return this.headers ? this.headers.get(name) : null }
+    abort() {
+      const active = this.pending
+      this.pending = null; this.readyState = 0; this.status = 0; this.headers = null
+      if (active) this.dispatchEvent(new Event("abort"))
     }
     send(body) {
       if (body != null) throw Error("no request body allowed")
-      fetch(this.url).then(async r => {
+      if (this.readyState !== 1 || this.pending) throw Error("not ready")
+      const token = this.pending = {}
+      // Native reads are synchronous. A cancelled request must not deliver
+      // its queued callbacks to a subsequently reopened XHR.
+      fetch(this.url, {headers:{Accept:this.accept.join(", ")}}).then(async r => {
+        const text = await r.text()
+        if (token !== this.pending) return
         this.status = r.status
-        this.responseText = await r.text()
+        this.headers = r.headers
+        this.responseText = text
         this.response = this.responseType === "json" ? JSON.parse(this.responseText) : this.responseText
         this.readyState = 4
+        this.pending = null
         this.dispatchEvent(new Event("readystatechange"))
-        this.dispatchEvent(new Event("load"))
-      }).catch(() => this.dispatchEvent(new Event("error")))
+        if (this.readyState === 4) this.dispatchEvent(new Event("load"))
+      }).catch(() => {
+        if (this.pending !== token) return
+        this.pending = null
+        this.dispatchEvent(new Event("error"))
+      })
     }
   }
   Object.assign(w,{

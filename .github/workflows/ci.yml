@@ -26,6 +26,8 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: Verify modules, vet, test and build
         run: sh build.sh
+      - name: Check races and measure unit test coverage
+        run: CGO_ENABLED=1 go test -count=1 -race -cover ./...
       - name: Check all profiles, proxy behavior and portable package
         run: sh scripts/check.sh
       - name: Check dependency advisories for Linux amd64

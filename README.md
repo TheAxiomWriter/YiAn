@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/Linux-x86__64-293843)](https://github.com/TheAxiomWriter/YiAn/releases)
 [![Go](https://img.shields.io/badge/Go-1.27.5-236482)](go.mod)
 
-**简体中文**　·　[English](README.en.md)　·　[下载 Linux 版](https://github.com/TheAxiomWriter/YiAn/releases/download/v0.2.0/yian-linux-amd64.tar.gz)　·　[命令行手册](CLI.md)　·　[实测报告](BENCHMARKS.md)
+**简体中文**　·　[English](README.en.md)　·　[Agent Skill](https://github.com/TheAxiomWriter/YiAn-Skill)　·　[下载 Linux 版](https://github.com/TheAxiomWriter/YiAn/releases/download/v0.2.1/yian-linux-amd64.tar.gz)　·　[命令行手册](CLI.md)　·　[实测报告](BENCHMARKS.md)
 
 # 易安 YiAn
 
@@ -28,7 +28,7 @@
 在 Linux x86_64 的空目录中运行。需要系统根证书、`/proc` 和网络访问权限。下载与解压使用 curl、tar 和 coreutils，也可以从 [Releases](https://github.com/TheAxiomWriter/YiAn/releases/latest) 手动下载便携包与校验清单。
 
 ```sh
-base=https://github.com/TheAxiomWriter/YiAn/releases/download/v0.2.0
+base=https://github.com/TheAxiomWriter/YiAn/releases/download/v0.2.1
 curl -fL "$base/yian-linux-amd64.tar.gz" -o yian-linux-amd64.tar.gz
 curl -fL "$base/SHA256SUMS.txt" -o SHA256SUMS.txt
 sha256sum -c SHA256SUMS.txt &&

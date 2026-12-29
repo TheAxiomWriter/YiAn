@@ -70,6 +70,9 @@ func first(n *html.Node, s string) *html.Node {
 	return cascadia.Query(n, sel)
 }
 func boundedTree(root *html.Node) bool {
+	return boundedTreeAt(root, 0)
+}
+func boundedTreeAt(root *html.Node, depth int) bool {
 	count := 0
 	var check func(*html.Node, int) bool
 	check = func(n *html.Node, d int) bool {
@@ -84,7 +87,7 @@ func boundedTree(root *html.Node) bool {
 		}
 		return true
 	}
-	return check(root, 0)
+	return check(root, depth)
 }
 func cut(s string, max int) string {
 	if len(s) <= max {
@@ -165,7 +168,7 @@ func mainPart(root *html.Node) *html.Node {
 		return root
 	}
 	var best *html.Node
-	score := 0
+	score, bestSize := 0, 0
 	var walk func(*html.Node) (int, int, int)
 	walk = func(n *html.Node) (int, int, int) {
 		if n.Type == html.TextNode {
@@ -196,50 +199,109 @@ func mainPart(root *html.Node) *html.Node {
 		}
 		if (n.Data == "main" || n.Data == "article" || n.Data == "section" || n.Data == "div" || attr(n, "role") == "main") && size > 0 && weight > score {
 			score = weight
+			bestSize = size
 			best = n
 		}
 		return size, links, paras
 	}
 	size, ln, p := walk(body)
-	if best != nil && score >= (size-2*ln+90*p)*65/100 && (score >= 240 || best.Data == "article" || best.Data == "main") {
+	bodyWeight := size - 2*ln + 90*p
+	if best != nil && bodyWeight > 0 && bestSize*100 >= size*35 && score >= bodyWeight*65/100 && (score >= 240 || best.Data == "article" || best.Data == "main") {
 		return best
 	}
 	return body
 }
 
 var mdEscape = strings.NewReplacer("\\", "\\\\", "[", "\\[", "]", "\\]")
+var mdDestination = strings.NewReplacer("<", "%3C", ">", "%3E", " ", "%20", "\n", "%0A", "\r", "%0D", "\t", "%09", "\\", "%5C")
+
+func backticks(s string, minimum int) string {
+	run := 0
+	for _, r := range s {
+		if r == '`' {
+			run++
+			minimum = max(minimum, run+1)
+		} else {
+			run = 0
+		}
+	}
+	return strings.Repeat("`", minimum)
+}
 
 type writer struct {
-	b         strings.Builder
-	breaks    int
-	space     bool
-	md, exact bool
-	p         *page
+	b                           strings.Builder
+	breaks                      int
+	space                       bool
+	truncated                   bool
+	prefix, marker, blankPrefix string
+	md, exact, inLabel          bool
+	p                           *page
 }
 
 func (w *writer) line(k int) {
+	if w.marker != "" {
+		return // No blank line between a list/quote marker and its first block.
+	}
 	if w.breaks < k {
 		w.breaks = k
 	}
 	w.space = false
 }
+func (w *writer) put(s string) {
+	if w.truncated {
+		return
+	}
+	room := maxText - w.b.Len()
+	if len(s) > room {
+		w.truncated = true
+		s = cut(s, room)
+	}
+	w.b.WriteString(s)
+}
 func (w *writer) write(s string) {
-	if s == "" || w.b.Len() >= maxText {
+	if s == "" || w.truncated {
 		return
 	}
 	if w.b.Len() > 0 {
 		if w.breaks > 0 {
-			w.b.WriteString(strings.Repeat("\n", w.breaks))
+			for i := 0; i < w.breaks; i++ {
+				w.put("\n")
+				if i+1 < w.breaks {
+					blank := w.prefix
+					if w.marker != "" {
+						blank = w.blankPrefix
+					}
+					w.put(strings.TrimRight(blank, " "))
+				} else if w.marker == "" {
+					w.put(w.prefix)
+				}
+			}
 		} else if w.space {
-			w.b.WriteByte(' ')
+			w.put(" ")
 		}
+	}
+	if w.marker != "" {
+		w.put(w.marker)
+		w.marker = ""
 	}
 	w.breaks = 0
 	w.space = false
-	w.b.WriteString(cut(s, maxText))
+	if w.prefix != "" {
+		for {
+			line, rest, ok := strings.Cut(s, "\n")
+			if !ok || w.truncated {
+				break
+			}
+			w.put(line)
+			w.put("\n")
+			w.put(w.prefix)
+			s = rest
+		}
+	}
+	w.put(s)
 }
 func (w *writer) node(n *html.Node) {
-	if w.b.Len() >= maxText {
+	if w.truncated {
 		return
 	}
 	if n.Type == html.TextNode {
@@ -280,10 +342,7 @@ func (w *writer) node(n *html.Node) {
 		w.line(2)
 		s := strings.Trim(clean(rawText(n)), "\n")
 		if w.md {
-			fence := "```"
-			for strings.Contains(s, fence) && len(fence) < 20 {
-				fence += "`"
-			}
+			fence := backticks(s, 3)
 			w.write(fence + "\n" + s + "\n" + fence)
 		} else {
 			w.write(s)
@@ -298,47 +357,81 @@ func (w *writer) node(n *html.Node) {
 		w.line(block)
 	}
 	var suffix string
-	if tag == "a" && has(n, "href") && (w.p.job.Links || w.md) {
+	if tag == "a" && !w.inLabel && has(n, "href") && ((w.p.job.Links && len(w.p.result.Links) < 100) || w.md) {
 		u, err := resolve(w.p.base, attr(n, "href"))
 		if err == nil {
-			label := cut(plain(n), 240)
+			// Render visible children as plain text so a card containing
+			// headings/paragraphs stays a single Markdown link.
+			labelWriter := writer{p: w.p, exact: w.exact, inLabel: true}
+			for child := n.FirstChild; child != nil; child = child.NextSibling {
+				labelWriter.node(child)
+			}
+			label := flatten(labelWriter.b.String())
 			if label != "" && w.p.job.Links && len(w.p.result.Links) < 100 {
-				w.p.result.Links = append(w.p.result.Links, link{label, cut(u.String(), 2048)})
+				w.p.result.Links = append(w.p.result.Links, link{cut(label, 240), cut(u.String(), 2048)})
 			}
 			if w.md && label != "" {
-				w.write("[")
-				suffix = "](<" + u.String() + ">)"
+				w.write("[" + mdEscape.Replace(label) + "](<" + mdDestination.Replace(u.String()) + ">)")
+				w.truncated = w.truncated || labelWriter.truncated
+				w.space = labelWriter.space
+				return
 			}
 		}
 	}
+	parentPrefix, parentMarker := w.prefix, w.marker
+	start := w.b.Len()
 	if w.md {
 		switch tag {
 		case "h1", "h2", "h3", "h4", "h5", "h6":
 			w.write(strings.Repeat("#", int(tag[1]-'0')))
 			w.space = true
-		case "li":
-			w.write("-")
-			w.space = true
-		case "blockquote":
-			w.write(">")
-			w.space = true
-		case "strong", "b":
-			w.write("**")
-			suffix = "**"
-		case "em", "i":
-			w.write("*")
+		case "li", "blockquote":
+			if w.marker == "" {
+				w.blankPrefix = w.prefix
+				w.marker = w.prefix
+			}
+			if tag == "li" {
+				w.marker += "- "
+				w.prefix += "  "
+			} else {
+				w.marker += "> "
+				w.prefix += "> "
+			}
+		case "strong", "b", "em", "i":
+			if plain(n) == "" {
+				break
+			}
 			suffix = "*"
+			if tag == "strong" || tag == "b" {
+				suffix = "**"
+			}
+			w.write(suffix)
 		case "code":
-			w.write("`")
-			suffix = "`"
+			s := flatten(rawText(n))
+			if s != "" {
+				fence := backticks(s, 1)
+				if strings.HasPrefix(s, "`") || strings.HasSuffix(s, "`") {
+					s = " " + s + " "
+				}
+				w.write(fence + s + fence)
+			}
+			return
 		}
 	}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
 		w.node(c)
 	}
 	if suffix != "" {
+		space := w.space
 		w.space = false
 		w.write(suffix)
+		w.space = space
+	}
+	if w.md && (tag == "li" || tag == "blockquote") {
+		w.prefix = parentPrefix
+		if start == w.b.Len() {
+			w.marker = parentMarker
+		}
 	}
 	if block > 0 {
 		w.line(block)
@@ -363,9 +456,9 @@ func (p *page) extract() error {
 	} else {
 		w.node(mainPart(p.root))
 	}
-	if w.b.Len() >= maxText {
+	if w.truncated {
 		p.warn("text_truncated")
 	}
-	p.Text = strings.TrimSpace(cut(w.b.String(), maxText))
+	p.Text = strings.TrimSpace(w.b.String())
 	return nil
 }

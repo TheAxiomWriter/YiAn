@@ -3,6 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 python3 -I -B tests/test_goja.py
+python3 -I -B tests/interactive.py
 go version -m -json ./yian | python3 -I -B scripts/check_goja.py
 mkdir -p dist
 for preset in muse gemini dot; do

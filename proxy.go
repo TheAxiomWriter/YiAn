@@ -113,7 +113,7 @@ func publicProxyTarget(u *url.URL) bool {
 	if ip, e := netip.ParseAddr(host); e == nil {
 		return allowed(ip, false)
 	}
-	if !strings.Contains(host, ".") || strings.HasSuffix(host, ".localhost") ||
+	if !strings.Contains(host, ".") || host == "home.arpa" || strings.HasSuffix(host, ".localhost") ||
 		strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") || strings.HasSuffix(host, ".home.arpa") {
 		return false
 	}

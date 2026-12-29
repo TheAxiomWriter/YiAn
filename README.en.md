@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/Linux-x86__64-293843)](https://github.com/TheAxiomWriter/YiAn/releases)
 [![Go](https://img.shields.io/badge/Go-1.27.5-236482)](go.mod)
 
-[简体中文](README.md)　·　**English**　·　[Linux download](https://github.com/TheAxiomWriter/YiAn/releases/download/v0.2.0/yian-linux-amd64.tar.gz)　·　[Release notes](CHANGELOG.md)
+[简体中文](README.md)　·　**English**　·　[Agent Skill](https://github.com/TheAxiomWriter/YiAn-Skill)　·　[Linux download](https://github.com/TheAxiomWriter/YiAn/releases/download/v0.2.1/yian-linux-amd64.tar.gz)　·　[Release notes](CHANGELOG.md)
 
 # YiAn
 
@@ -18,7 +18,7 @@ One Linux x86-64 executable. No Chrome installation, Node.js, Python runtime, GP
 Run in an empty directory with access to system CA certificates, DNS and `/proc`. You can also download the bundle and checksum from [Releases](https://github.com/TheAxiomWriter/YiAn/releases/latest).
 
 ```sh
-base=https://github.com/TheAxiomWriter/YiAn/releases/download/v0.2.0
+base=https://github.com/TheAxiomWriter/YiAn/releases/download/v0.2.1
 curl -fL "$base/yian-linux-amd64.tar.gz" -o yian-linux-amd64.tar.gz
 curl -fL "$base/SHA256SUMS.txt" -o SHA256SUMS.txt
 sha256sum -c SHA256SUMS.txt &&

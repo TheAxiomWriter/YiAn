@@ -22,6 +22,16 @@ type timerTask struct {
 	every time.Duration
 }
 
+func javascriptMIME(kind string) bool {
+	switch kind {
+	case "application/javascript", "application/ecmascript", "application/x-javascript", "application/x-ecmascript",
+		"text/javascript", "text/ecmascript", "text/x-javascript", "text/x-ecmascript", "text/jscript", "text/livescript",
+		"text/javascript1.0", "text/javascript1.1", "text/javascript1.2", "text/javascript1.3", "text/javascript1.4", "text/javascript1.5":
+		return true
+	}
+	return false
+}
+
 func (p *page) runJS() error {
 	if p.Click == "" && first(p.root, "script") == nil {
 		return nil
@@ -68,12 +78,16 @@ func (p *page) runJS() error {
 			p.warn("fetch_origin_blocked")
 			d.raise("origin blocked")
 		}
-		r, e := p.request(ctx, u, "", false, true)
+		accept := c.Argument(1).String()
+		if len(accept) > 512 || strings.IndexFunc(accept, func(r rune) bool { return r < 32 || r > 126 }) >= 0 {
+			d.raise("invalid Accept")
+		}
+		r, e := p.requestWithAccept(ctx, u, "", false, true, accept)
 		if e != nil {
 			p.warn("fetch_failed")
 			d.raise("GET failed")
 		}
-		out, _ := json.Marshal(map[string]any{"status": r.status, "text": string(r.data), "url": r.u.String()})
+		out, _ := json.Marshal(map[string]any{"status": r.status, "text": string(r.data), "url": r.u.String(), "contentType": r.contentType})
 		return vm.ToValue(string(out))
 	}
 	unhandled := 0
@@ -123,7 +137,7 @@ func (p *page) runJS() error {
 			p.warn("modules_unsupported")
 			continue
 		}
-		if typ != "" && !strings.HasSuffix(typ, "/javascript") && !strings.HasSuffix(typ, "/ecmascript") {
+		if typ != "" && !javascriptMIME(typ) {
 			continue
 		}
 		if has(n, "integrity") {
@@ -141,7 +155,7 @@ func (p *page) runJS() error {
 			if ctx.Err() != nil {
 				return errors.New("JS budget exceeded")
 			}
-			if err != nil || got.status != 200 || (!strings.Contains(got.kind, "javascript") && !strings.Contains(got.kind, "ecmascript")) {
+			if err != nil || got.status != 200 || !javascriptMIME(got.kind) {
 				p.warn("external_script_failed")
 				continue
 			}
@@ -154,6 +168,7 @@ func (p *page) runJS() error {
 		d.current = n
 		_, err := vm.RunScript("page.js", src)
 		d.current = nil
+		d.writeCursor = nil
 		if ctx.Err() != nil {
 			return errors.New("JS budget exceeded")
 		}
@@ -166,54 +181,70 @@ func (p *page) runJS() error {
 			return errors.New("DOM limit exceeded")
 		}
 	}
-	for _, phase := range []string{"ready", "load", "click"} {
-		if phase == "click" && p.Click == "" {
-			continue
-		}
+	for _, phase := range []string{"ready", "load"} {
 		_, err := dispatch(goja.Undefined(), vm.ToValue(phase), vm.ToValue(p.Click))
 		if ctx.Err() != nil {
 			return errors.New("JS budget exceeded")
 		}
 		if err != nil {
-			if phase == "click" {
-				return errors.New("click target absent or listener failed")
-			}
 			p.warn("event_error")
 		}
 	}
 	until := time.Now().Add(p.Wait)
-	for runs := 0; len(timers) > 0; runs++ {
-		id := 0
-		for k, t := range timers {
-			if id == 0 || t.due.Before(timers[id].due) || (t.due.Equal(timers[id].due) && k < id) {
-				id = k
+	// Both phases share one wall-clock deadline and callback limit.
+	runs := 0
+	drain := func() error {
+		for ; len(timers) > 0; runs++ {
+			id := 0
+			for k, t := range timers {
+				if id == 0 || t.due.Before(timers[id].due) || (t.due.Equal(timers[id].due) && k < id) {
+					id = k
+				}
 			}
-		}
-		t := timers[id]
-		if runs >= 128 || t.due.After(until) || time.Now().After(until) {
-			p.warn("timers_pending")
-			break
-		}
-		if delay := time.Until(t.due); delay > 0 {
-			select {
-			case <-ctx.Done():
+			t := timers[id]
+			if runs >= 128 || t.due.After(until) || time.Now().After(until) {
+				break
+			}
+			if delay := time.Until(t.due); delay > 0 {
+				select {
+				case <-ctx.Done():
+					return errors.New("JS budget exceeded")
+				case <-time.After(delay):
+				}
+			}
+			if t.every > 0 {
+				t.due = time.Now().Add(t.every)
+				timers[id] = t
+			} else {
+				delete(timers, id)
+			}
+			_, err := t.fn(goja.Undefined())
+			if ctx.Err() != nil {
 				return errors.New("JS budget exceeded")
-			case <-time.After(delay):
+			}
+			if err != nil {
+				p.warn("timer_error")
 			}
 		}
-		if t.every > 0 {
-			t.due = time.Now().Add(t.every)
-			timers[id] = t
-		} else {
-			delete(timers, id)
-		}
-		_, err := t.fn(goja.Undefined())
+		return nil
+	}
+	if err := drain(); err != nil {
+		return err
+	}
+	if p.Click != "" {
+		_, err := dispatch(goja.Undefined(), vm.ToValue("click"), vm.ToValue(p.Click))
 		if ctx.Err() != nil {
 			return errors.New("JS budget exceeded")
 		}
 		if err != nil {
-			p.warn("timer_error")
+			return errors.New("click target absent or listener failed")
 		}
+		if err := drain(); err != nil {
+			return err
+		}
+	}
+	if len(timers) > 0 {
+		p.warn("timers_pending")
 	}
 	if ctx.Err() != nil {
 		return errors.New("JS budget exceeded")

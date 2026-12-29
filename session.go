@@ -97,11 +97,19 @@ func startSession(name string, u *url.URL) (*session, error) {
 		if s.Origin != origin(u) {
 			return nil, errors.New("session bound to a different origin")
 		}
+		now := time.Now()
+		kept := s.Entries[:0]
 		for _, c := range s.Entries {
 			if c == nil {
 				return nil, errors.New("invalid session cookie")
 			}
+			if c.MaxAge < 0 || (!c.Expires.IsZero() && !c.Expires.After(now)) || !cookieDomainOK(u, c.Domain) {
+				s.changed = true
+				continue
+			}
+			kept = append(kept, c)
 		}
+		s.Entries = kept
 		jar.SetCookies(u, s.Entries)
 	} else if !os.IsNotExist(err) {
 		return nil, err
@@ -109,6 +117,19 @@ func startSession(name string, u *url.URL) (*session, error) {
 	ok = true
 	return s, nil
 }
+
+// Use the same domain and public-suffix rules as the live jar. Check a
+// neutral cookie so expiry, Secure and a non-matching path can't hide a
+// valid deletion or a cookie that belongs to a different path.
+func cookieDomainOK(u *url.URL, domain string) bool {
+	if domain == "" {
+		return true
+	}
+	probe, _ := cookiejar.New(&cookiejar.Options{PublicSuffixList: publicsuffix.List})
+	probe.SetCookies(u, []*http.Cookie{{Name: "check", Value: "1", Domain: domain, Path: "/"}})
+	return len(probe.Cookies(u)) != 0
+}
+
 func (s *session) Cookies(u *url.URL) []*http.Cookie {
 	if s.Origin != "" && s.Origin != origin(u) {
 		return nil
@@ -131,6 +152,9 @@ func (s *session) SetCookies(u *url.URL, cs []*http.Cookie) {
 			continue
 		}
 		if strings.HasPrefix(c.Name, "__Host-") && (!c.Secure || c.Domain != "" || c.Path != "/") {
+			continue
+		}
+		if s.file != "" && !cookieDomainOK(u, c.Domain) {
 			continue
 		}
 		s.jar.SetCookies(u, []*http.Cookie{&c})

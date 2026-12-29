@@ -15,6 +15,7 @@ type dom struct {
 	ids                map[*html.Node]int
 	nodes              []*html.Node
 	current            *html.Node
+	writeCursor        *html.Node
 	mutations, written int
 }
 
@@ -52,11 +53,33 @@ func clear(n *html.Node) {
 		n.RemoveChild(n.FirstChild)
 	}
 }
+
+// Depth is measured in edges, as in boundedTree. Validate before detaching
+// anything, including when building a subtree outside the document.
+func (d *dom) childDepth(n, child *html.Node) int {
+	if n.Type != html.ElementNode && n.Type != html.DocumentNode {
+		d.raise("invalid parent")
+	}
+	depth := 0
+	for a := n; a != nil; a = a.Parent {
+		depth++
+		if a == child || depth > maxDepth {
+			d.raise("DOM cycle/depth")
+		}
+	}
+	return depth
+}
 func (d *dom) fragment(n *html.Node, src string, before *html.Node, replace bool) {
 	d.change(len(src))
+	depth := d.childDepth(n, nil)
 	kids, err := html.ParseFragment(strings.NewReader(src), n)
 	if err != nil {
 		d.raise("invalid HTML fragment")
+	}
+	for _, child := range kids {
+		if !boundedTreeAt(child, depth) {
+			d.raise("DOM size/depth limit")
+		}
 	}
 	if replace {
 		clear(n)
@@ -147,12 +170,46 @@ func (d *dom) bridge(c goja.FunctionCall) goja.Value {
 		return d.handles(a)
 	case "byid":
 		s := arg()
+		if s == "" {
+			return val(0)
+		}
 		for node := range n.Descendants() {
 			if node.Type == html.ElementNode && attr(node, "id") == s {
 				return val(d.id(node))
 			}
 		}
 		return val(0)
+	case "byclass":
+		s := arg()
+		if len(s) > 512 {
+			d.raise("class query too long")
+		}
+		space := func(r rune) bool { return r == ' ' || r == '\t' || r == '\n' || r == '\r' || r == '\f' }
+		// Stamp each requested token with the last matching element so
+		// duplicate names count once, without a new map per descendant.
+		want := make(map[string]*html.Node)
+		for _, name := range strings.FieldsFunc(s, space) {
+			want[name] = nil
+		}
+		var matches []*html.Node
+		if len(want) != 0 {
+			for el := range n.Descendants() {
+				if el.Type != html.ElementNode {
+					continue
+				}
+				count := 0
+				for _, name := range strings.FieldsFunc(attr(el, "class"), space) {
+					if last, ok := want[name]; ok && last != el {
+						want[name] = el
+						count++
+					}
+				}
+				if count == len(want) {
+					matches = append(matches, el)
+				}
+			}
+		}
+		return d.handles(matches)
 	case "one", "all", "match":
 		sel, err := selector(arg())
 		if err != nil {
@@ -194,13 +251,25 @@ func (d *dom) bridge(c goja.FunctionCall) goja.Value {
 		b, _ := json.Marshal(attrs)
 		return val(string(b))
 	case "content":
+		if n == d.p.root || n.Type == html.DoctypeNode {
+			return goja.Null()
+		}
+		if n.Type == html.CommentNode {
+			return val(n.Data)
+		}
 		return val(rawText(n))
 	case "setContent":
+		if n == d.p.root || n.Type == html.DoctypeNode {
+			break
+		}
 		s := arg()
 		d.change(len(s))
-		if n.Type == html.TextNode {
+		if n.Type == html.TextNode || n.Type == html.CommentNode {
 			n.Data = s
 			break
+		}
+		if s != "" {
+			d.childDepth(n, nil)
 		}
 		clear(n)
 		if s != "" {
@@ -218,17 +287,37 @@ func (d *dom) bridge(c goja.FunctionCall) goja.Value {
 		return val(b.String())
 	case "setHTML", "appendHTML":
 		d.fragment(n, arg(), nil, op == "setHTML")
+	case "prependHTML":
+		d.fragment(n, arg(), n.FirstChild, false)
+	case "beforeHTML", "afterHTML":
+		if n.Parent == nil || n.Parent.Type != html.ElementNode {
+			d.raise("invalid adjacent parent")
+		}
+		before := n
+		if op == "afterHTML" {
+			before = n.NextSibling
+		}
+		d.fragment(n.Parent, arg(), before, false)
 	case "write":
 		host := first(d.p.root, "body")
 		var before *html.Node
 		if d.current != nil && d.current.Parent != nil && d.current.Parent.Data != "head" {
 			host = d.current.Parent
 			before = d.current.NextSibling
+			if d.writeCursor != nil && d.writeCursor.Parent == host {
+				before = d.writeCursor.NextSibling
+			}
 		}
 		if host == nil {
 			d.raise("document has no body")
 		}
 		d.fragment(host, arg(), before, false)
+		if d.current != nil {
+			d.writeCursor = host.LastChild
+			if before != nil {
+				d.writeCursor = before.PrevSibling
+			}
+		}
 	case "insert":
 		child := d.get(int(c.Argument(2).ToInteger()))
 		var before *html.Node
@@ -241,15 +330,15 @@ func (d *dom) bridge(c goja.FunctionCall) goja.Value {
 		if child == before {
 			break
 		}
-		if child == d.p.root || n.Type == html.TextNode {
+		if child == d.p.root {
 			d.raise("invalid parent or child")
 		}
-		depth := 0
-		for a := n; a != nil; a = a.Parent {
-			depth++
-			if a == child || depth > maxDepth {
-				d.raise("DOM cycle/depth")
-			}
+		depth := d.childDepth(n, child)
+		if child.Type == html.DocumentNode {
+			depth-- // The fragment itself is not inserted.
+		}
+		if !boundedTreeAt(child, depth) {
+			d.raise("DOM size/depth limit")
 		}
 		d.change(0)
 		if child.Type == html.DocumentNode {

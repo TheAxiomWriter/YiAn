@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/TheAxiomWriter/YiAn/releases/tag/v0.2.1)
+
+- JS 导航拒绝跨源跳转。新增 `--no-redirect` 和主文档跳转计数 `redirects`，用于配合 [YiAn-Skill v0.1.2](https://github.com/TheAxiomWriter/YiAn-Skill/releases/tag/v0.1.2) 的条件重试。
+- 修正列表提取、长文本 UTF-8 截断提示、Markdown 链接与排版、二进制误读和部分中文乱码。只读文章与页脚组件分开判断，保留验证页、登录与限流保护。
+- 改善 DOM 写入顺序、内联显隐、类名查询、节点深度限制及延迟按钮。支持同源 GET 的 Accept 和读取 Content-Type。
+- 清理过期会话记录，拒绝不匹配的 Cookie 域。统一手动与自动表单的字段选择，支持在登录后接受含表单的页面，中断后恢复终端回显。
+- 双栈直连可提前尝试另一地址族。按可见内存缩减并发，批量读取按空闲槽位补页并保序输出。增补回归测试和 Linux 竞态检测。
+
 ## [0.2.0](https://github.com/TheAxiomWriter/YiAn/releases/tag/v0.2.0) · 2026-12-25
 
 首个公开版本，目标平台为 Linux x86_64。

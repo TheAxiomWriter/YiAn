@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -18,7 +19,7 @@ import (
 	"golang.org/x/net/html/charset"
 )
 
-const version = "0.2.0"
+const version = "0.2.1"
 const maxText = 384 << 10
 const maxNodes = 45000
 const maxDepth = 180
@@ -27,6 +28,7 @@ const ua = "YiAn/" + version + " (headless text reader)"
 type job struct {
 	EnvProxy                                                  proxySettings
 	RequireProxy                                              bool
+	NoRedirect                                                bool
 	Proxy                                                     string
 	CPU                                                       int
 	URL, Mode, Format, Select, Expect, Click, Session, Submit string
@@ -37,25 +39,26 @@ type job struct {
 }
 
 type result struct {
-	Proxied  int        `json:"proxied_requests,omitempty"`
-	OK       bool       `json:"ok"`
-	URL      string     `json:"url"`
-	Final    string     `json:"final_url,omitempty"`
-	Status   int        `json:"status,omitempty"`
-	Mode     string     `json:"mode"`
-	Title    string     `json:"title,omitempty"`
-	Text     string     `json:"text,omitempty"`
-	Links    []link     `json:"links,omitempty"`
-	Forms    []formInfo `json:"forms,omitempty"`
-	Signals  []string   `json:"warnings,omitempty"`
-	Error    string     `json:"error,omitempty"`
-	Detail   string     `json:"detail,omitempty"`
-	Requests int        `json:"requests"`
-	Bytes    int        `json:"bytes"`
-	Scripts  int        `json:"scripts,omitempty"`
-	PageMS   float64    `json:"page_ms"`
-	WallMS   float64    `json:"wall_ms"`
-	RSS      int64      `json:"worker_peak_kib"`
+	Redirects int        `json:"redirects"`
+	Proxied   int        `json:"proxied_requests,omitempty"`
+	OK        bool       `json:"ok"`
+	URL       string     `json:"url"`
+	Final     string     `json:"final_url,omitempty"`
+	Status    int        `json:"status,omitempty"`
+	Mode      string     `json:"mode"`
+	Title     string     `json:"title,omitempty"`
+	Text      string     `json:"text,omitempty"`
+	Links     []link     `json:"links,omitempty"`
+	Forms     []formInfo `json:"forms,omitempty"`
+	Signals   []string   `json:"warnings,omitempty"`
+	Error     string     `json:"error,omitempty"`
+	Detail    string     `json:"detail,omitempty"`
+	Requests  int        `json:"requests"`
+	Bytes     int        `json:"bytes"`
+	Scripts   int        `json:"scripts,omitempty"`
+	PageMS    float64    `json:"page_ms"`
+	WallMS    float64    `json:"wall_ms"`
+	RSS       int64      `json:"worker_peak_kib"`
 }
 type link struct {
 	Text string `json:"text"`
@@ -96,11 +99,13 @@ type page struct {
 	redirects     int
 }
 type response struct {
-	data   []byte
-	u      *url.URL
-	kind   string
-	status int
-	csp    bool
+	contentType string
+	redirects   int
+	data        []byte
+	u           *url.URL
+	kind        string
+	status      int
+	csp         bool
 }
 
 func parseURL(raw string) (*url.URL, error) {
@@ -140,6 +145,10 @@ var special = []netip.Prefix{
 	netip.MustParsePrefix("2001:db8::/32"), netip.MustParsePrefix("2001::/32"),
 	netip.MustParsePrefix("2002::/16"), netip.MustParsePrefix("64:ff9b::/96"),
 	netip.MustParsePrefix("::/96"), netip.MustParsePrefix("168.63.129.16/32"),
+	netip.MustParsePrefix("fec0::/10"), netip.MustParsePrefix("64:ff9b:1::/48"),
+	netip.MustParsePrefix("100::/64"), netip.MustParsePrefix("2001:2::/48"),
+	netip.MustParsePrefix("2001:10::/28"), netip.MustParsePrefix("2001:20::/28"),
+	netip.MustParsePrefix("::ffff:0:0:0/96"), netip.MustParsePrefix("192.88.99.0/24"),
 }
 
 func allowed(ip netip.Addr, local bool) bool {
@@ -174,18 +183,7 @@ func transport(local bool) *http.Transport {
 			if err != nil {
 				return nil, err
 			}
-			last := errors.New("destination blocked by network policy")
-			for _, ip := range ips {
-				if !allowed(ip, local) {
-					continue
-				}
-				c, e := dial.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
-				if e == nil {
-					return c, nil
-				}
-				last = e
-			}
-			return nil, last
+			return dialChecked(ctx, network, port, ips, local, dial.DialContext, 300*time.Millisecond)
 		},
 	}
 }
@@ -210,7 +208,17 @@ func limited(r io.Reader, n int) ([]byte, error) {
 
 // Every redirect and subresource spends the same per-job request and byte budget.
 func (p *page) request(ctx context.Context, u *url.URL, post string, isPost, same bool) (response, error) {
+	return p.requestWithAccept(ctx, u, post, isPost, same, "")
+}
+
+func (p *page) requestWithAccept(ctx context.Context, u *url.URL, post string, isPost, same bool, accept string) (response, error) {
 	var out response
+	if accept == "" {
+		accept = "text/html,application/xhtml+xml,application/json,text/plain,*/*;q=0.5"
+	}
+	if len(accept) > 1024 || strings.ContainsAny(accept, "\r\n\x00") {
+		return out, errors.New("invalid Accept header")
+	}
 	for {
 		if p.result.Requests >= 24 {
 			return out, errors.New("request budget exhausted")
@@ -229,7 +237,7 @@ func (p *page) request(ctx context.Context, u *url.URL, post string, isPost, sam
 			return out, errors.New("bad HTTP request")
 		}
 		req.Header.Set("User-Agent", ua)
-		req.Header.Set("Accept", "text/html,application/xhtml+xml,application/json,text/plain,*/*;q=0.5")
+		req.Header.Set("Accept", accept)
 		if isPost {
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			req.Header.Set("Origin", origin(p.current))
@@ -246,6 +254,9 @@ func (p *page) request(ctx context.Context, u *url.URL, post string, isPost, sam
 		status := res.StatusCode
 		if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) && res.Header.Get("Location") != "" {
 			res.Body.Close()
+			if p.NoRedirect {
+				return out, errors.New("redirect refused")
+			}
 			p.redirects++
 			if p.redirects > 8 {
 				return out, errors.New("redirect limit exceeded")
@@ -257,26 +268,30 @@ func (p *page) request(ctx context.Context, u *url.URL, post string, isPost, sam
 			if u.Scheme == "https" && next.Scheme != "https" {
 				return out, errors.New("HTTPS downgrade refused")
 			}
-			if (p.Session != "" || p.Submit != "" || p.Interactive) && origin(u) != origin(next) {
-				return out, errors.New("cross-origin redirect refused in session or form mode")
+			if (p.job.Mode == "js" || p.Session != "" || p.Submit != "" || p.Interactive) && origin(u) != origin(next) {
+				return out, errors.New("cross-origin redirect refused")
 			}
 			if status == 301 || status == 302 || status == 303 {
 				isPost = false
 				post = ""
 			}
+			out.redirects++
 			u = next
 			continue
 		}
 		defer res.Body.Close()
 		out.u = u
 		out.status = status
-		out.csp = res.Header.Get("Content-Security-Policy") != ""
+		for _, policy := range res.Header.Values("Content-Security-Policy") {
+			out.csp = out.csp || restrictiveCSP(policy)
+		}
 		ct := res.Header.Get("Content-Type")
+		out.contentType = ct
 		out.kind, _, _ = mime.ParseMediaType(ct)
-		if out.kind == "" {
+		if ct == "" {
 			out.kind = "text/plain"
 		}
-		if !strings.HasPrefix(out.kind, "text/") && !strings.Contains(out.kind, "json") && !strings.Contains(out.kind, "xml") && !strings.Contains(out.kind, "javascript") && !strings.Contains(out.kind, "ecmascript") {
+		if !textMediaType(out.kind) {
 			return out, errors.New("unsupported content type: " + out.kind)
 		}
 		rem := p.job.Bytes - p.result.Bytes
@@ -284,23 +299,86 @@ func (p *page) request(ctx context.Context, u *url.URL, post string, isPost, sam
 		if err != nil {
 			return out, err
 		}
-		if !utf8.Valid(buf) || (strings.Contains(strings.ToLower(ct), "charset=") && !strings.Contains(strings.ToLower(ct), "utf-8")) {
-			rd, err := charset.NewReader(strings.NewReader(string(buf)), ct)
-			if err != nil {
-				return out, err
-			}
-			buf, err = limited(rd, rem)
-			if err != nil {
-				return out, err
-			}
+		if ct == "" && !strings.HasPrefix(http.DetectContentType(buf), "text/") {
+			return out, errors.New("unsupported content type: binary")
+		}
+		wireSize := len(buf)
+		buf, err = decodeText(buf, ct, rem)
+		if err != nil {
+			return out, err
 		}
 		out.data = buf
-		p.result.Bytes += len(buf)
+		p.result.Bytes += max(wireSize, len(buf))
 		return out, nil
 	}
 }
+func textMediaType(kind string) bool {
+	return kind != "" && (strings.HasPrefix(kind, "text/") || kind == "application/json" ||
+		kind == "application/xml" || strings.HasSuffix(kind, "+xml") ||
+		strings.HasSuffix(kind, "+json") || javascriptMIME(kind))
+}
+
+// Only exempt policies entirely about resources YiAn never loads. Multiple
+// headers, comma-separated policies, meta tags and unknown directives fail closed.
+func restrictiveCSP(header string) bool {
+	for _, part := range strings.FieldsFunc(header, func(r rune) bool { return r == ',' || r == ';' }) {
+		f := strings.Fields(part)
+		if len(f) == 0 {
+			continue
+		}
+		switch strings.ToLower(f[0]) {
+		case "frame-ancestors", "img-src", "font-src", "media-src":
+		default:
+			return true
+		}
+	}
+	return false
+}
+
+func decodeText(buf []byte, ct string, limit int) ([]byte, error) {
+	valid := utf8.Valid(buf)
+	if valid && !strings.Contains(strings.ToLower(ct), "charset") {
+		return buf, nil
+	}
+	_, name, certain := charset.DetermineEncoding(buf, ct)
+	if name == "utf-8" && valid {
+		return buf, nil
+	}
+	// Preserve declared encodings. Only repair sparse errors when sniffing
+	// would otherwise turn a mostly UTF-8 document into Windows-1252.
+	if !valid && !certain && name == "windows-1252" &&
+		!bytes.Contains(bytes.ToLower(buf[:min(1024, len(buf))]), []byte("charset")) {
+		bad, multi := 0, 0
+		for rest := buf; len(rest) > 0 && bad <= 8; {
+			r, size := utf8.DecodeRune(rest)
+			if size > 1 {
+				multi++
+			} else if r == utf8.RuneError {
+				bad++
+			}
+			rest = rest[size:]
+		}
+		if bad <= 8 && multi >= bad*6 {
+			name = "utf-8"
+		}
+	}
+	if name == "utf-8" {
+		fixed := bytes.ToValidUTF8(buf, []byte("\uFFFD"))
+		if len(fixed) > limit {
+			return nil, errors.New("response exceeds byte budget")
+		}
+		return fixed, nil
+	}
+	rd, err := charset.NewReader(bytes.NewReader(buf), ct)
+	if err != nil {
+		return nil, err
+	}
+	return limited(rd, limit)
+}
+
 func (p *page) load(u *url.URL, body string, post, same bool) error {
 	res, err := p.request(p.ctx, u, body, post, same)
+	p.Redirects += res.redirects
 	if res.u != nil {
 		p.Status = res.status
 		p.Final = res.u.String()
@@ -317,7 +395,7 @@ func (p *page) load(u *url.URL, body string, post, same bool) error {
 	p.result.Links = nil
 	p.Forms = nil
 	if res.kind == "text/html" || res.kind == "application/xhtml+xml" {
-		root, err := html.Parse(strings.NewReader(string(res.data)))
+		root, err := html.Parse(bytes.NewReader(res.data))
 		if err != nil {
 			return err
 		}
@@ -332,7 +410,7 @@ func (p *page) load(u *url.URL, body string, post, same bool) error {
 		}
 		for _, meta := range query(root, "meta[http-equiv]") {
 			if strings.EqualFold(attr(meta, "http-equiv"), "content-security-policy") {
-				p.csp = true
+				p.csp = p.csp || restrictiveCSP(attr(meta, "content"))
 			}
 		}
 	} else {

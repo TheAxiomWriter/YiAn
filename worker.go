@@ -44,7 +44,11 @@ func navigate(j job) (r result) {
 	}
 	defer func() {
 		if e := session.finish(); e != nil {
-			r.fail("session_save", e)
+			if r.Error != "" {
+				r.warn("session_save_failed")
+			} else {
+				r.fail("session_save", e)
+			}
 		}
 	}()
 	p := &page{ctx: ctx, job: j, result: &r}
@@ -60,12 +64,15 @@ func navigate(j job) (r result) {
 	}
 	for step := 0; step < 5; step++ {
 		gate := p.challenge()
+		scriptWarnings := false
 		if gate == "" && p.Status >= 200 && p.Status < 300 && j.Mode == "js" {
+			prior := len(r.Signals)
 			if err := p.runJS(); err != nil {
 				_ = p.extract()
 				r.fail("javascript", err)
 				return
 			}
+			scriptWarnings = len(r.Signals) > prior
 			p.Title = cut(plain(first(p.root, "title")), 400)
 			gate = p.challenge()
 		}
@@ -76,16 +83,17 @@ func navigate(j job) (r result) {
 			if selectErr != nil {
 				p.Select = ""
 				_ = p.extract()
+				p.Select = j.Select
 			}
-			again, err := p.human()
+			action, err := p.human(gate == "" && selectErr == nil)
 			if err != nil {
 				r.fail("interaction", err)
 				return
 			}
-			if again {
+			if action == humanContinue {
 				continue
 			}
-			if gate == "" {
+			if gate == "" && action != humanDone {
 				r.fail("cancelled", nil)
 				return
 			}
@@ -122,7 +130,7 @@ func navigate(j job) (r result) {
 			r.fail("empty", errors.New("no readable content"))
 			return
 		}
-		if j.Mode == "js" && r.Scripts == 0 && len(r.Signals) > 0 && j.Expect == "" {
+		if scriptWarnings && r.Scripts == 0 && j.Expect == "" {
 			r.fail("javascript", errors.New("no scripts completed; inspect warnings"))
 			return
 		}
@@ -162,6 +170,10 @@ func workerMain() {
 }
 
 func supervise(j job) (r result) {
+	return superviseUntil(j, nil)
+}
+
+func superviseUntil(j job, interrupted <-chan os.Signal) (r result) {
 	start := time.Now()
 	defer func() { r.WallMS = millis(start) }()
 	r = result{URL: j.URL, Mode: j.Mode}
@@ -198,7 +210,8 @@ func supervise(j job) (r result) {
 	go func() { done <- cmd.Wait() }()
 	timer := time.NewTimer(j.Timeout + 200*time.Millisecond)
 	defer timer.Stop()
-	tick := time.NewTicker(5 * time.Millisecond)
+	interval := 5 * time.Millisecond
+	tick := time.NewTicker(interval)
 	defer tick.Stop()
 	stat := fmt.Sprintf("/proc/%d/statm", cmd.Process.Pid)
 	var reason string
@@ -207,6 +220,8 @@ waiting:
 		select {
 		case err = <-done:
 			break waiting
+		case <-interrupted:
+			reason = "cancelled"
 		case <-timer.C:
 			reason = "timeout"
 		case <-tick.C:
@@ -219,8 +234,20 @@ waiting:
 				continue
 			}
 			pages, _ := strconv.ParseInt(string(cols[1]), 10, 64)
-			if pages*int64(os.Getpagesize()) > int64(j.MiB)<<20 {
+			rss := pages * int64(os.Getpagesize())
+			budget := int64(j.MiB) << 20
+			if rss > budget {
 				reason = "memory_limit"
+			}
+			// Avoid polling idle network/terminal waits 200 times per
+			// second. Keep close sampling for JS and near the limit.
+			want := 5 * time.Millisecond
+			if j.Mode != "js" && time.Since(start) > 150*time.Millisecond && rss < budget/2 {
+				want = 20 * time.Millisecond
+			}
+			if want != interval {
+				tick.Reset(want)
+				interval = want
 			}
 		}
 		if reason != "" {
