@@ -1,27 +1,23 @@
-![YiAn · 易安 — A text-first browser for AI agents](docs/banner.svg)
+<p align="center"><img src="docs/banner.svg" alt="YiAn · 易安轻量无头浏览器" width="100%"></p>
 
-[![Release](https://img.shields.io/github/v/release/TheAxiomWriter/YiAn?label=release&color=176d61)](https://github.com/TheAxiomWriter/YiAn/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-216a64)](LICENSE)
-[![Platform](https://img.shields.io/badge/Linux-x86__64-293843)](https://github.com/TheAxiomWriter/YiAn/releases)
-[![Go](https://img.shields.io/badge/Go-1.27.5-236482)](go.mod)
+**简体中文**　·　[English](README.en.md)　·　[下载 v0.2.1](https://github.com/TheAxiomWriter/YiAn/releases/tag/v0.2.1)　·　[命令行手册](CLI.md)　·　[性能实测](BENCHMARKS.md)　·　[安全说明](SECURITY.md)
 
-**简体中文**　·　[English](README.en.md)　·　[Agent Skill](https://github.com/TheAxiomWriter/YiAn-Skill)　·　[下载 Linux 版](https://github.com/TheAxiomWriter/YiAn/releases/download/v0.2.1/yian-linux-amd64.tar.gz)　·　[命令行手册](CLI.md)　·　[实测报告](BENCHMARKS.md)
+[![Linux CI on main](https://github.com/TheAxiomWriter/YiAn/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TheAxiomWriter/YiAn/actions/workflows/ci.yml)
+[![Stable v0.2.1](https://img.shields.io/badge/stable-v0.2.1-147260)](https://github.com/TheAxiomWriter/YiAn/releases/tag/v0.2.1)
+[![Linux x86_64](https://img.shields.io/badge/Linux-x86__64-24364b)](https://github.com/TheAxiomWriter/YiAn/releases)
+[![MIT](https://img.shields.io/badge/license-MIT-456477)](LICENSE)
 
-# 易安 YiAn
+# 易安 YiAn · 给 AI 助理的轻量浏览器
 
-专为 **Muse、Gemini、Dot 等 AI Agent** 设计的轻量无头浏览器。把网页读成正文、Markdown 或结构化 JSON，方便助理检索资料、跟踪页面和处理简单表单。
-
-默认只解析网页和提取正文。需要动态内容时，可以单独为可信页面打开 JavaScript。每页由独立进程处理，结束就释放。**无需安装 Chrome、Node.js 或 Python，不开常驻端口，不依赖 GPU。**
+输入网址，拿回正文、Markdown 或按输入顺序排列的 JSONL。易安默认读取静态 HTML，可信页面需要脚本时再打开 JavaScript。**Linux 上只需一个可执行文件**，每页读完即释放工作进程，无需 Chromium、Python、Node.js、GPU 或常驻服务。
 
 ```sh
-./yian --format md https://example.com/
+./yian --format json --expect "documentation examples" https://example.com/
 ```
 
-> ### Example Domain
->
-> This domain is for use in documentation examples without needing permission. Avoid use in operations.
->
-> [Learn more](https://iana.org/domains/example)
+这条命令检查正文是否包含 `documentation examples`。网页标题 `Example Domain` 在 `title` 字段里。给 Codex、Claude Code 或 Muse 使用时，还可以安装 [易安 Skill](https://github.com/TheAxiomWriter/YiAn-Skill)，由它控制预览长度并逐页检查结果。
+
+> **源码预览**　下方下载的是正式版 v0.2.1，必须走代理时请每次传 `--require-proxy`。本分支新增 `YIAN_REQUIRE_PROXY=1`，可由启动器统一设置。[代理策略](CLI.md#系统代理与认证) · [受限环境实测](https://github.com/TheAxiomWriter/YiAn/blob/feature/host-proxy/docs/bench/README.md)
 
 ## 快速开始
 
@@ -75,7 +71,7 @@ printf '%s\n' https://example.com/ https://books.toscrape.com/ |
 
 使用 `./yian --profile gemini --config` 查看生效配置，也可以执行 `sh restore.sh gemini` 后直接调用 `./yian-gemini`。预设只控制资源，不绑定模型、账号或供应商。项目独立开发，与提及的产品无官方隶属关系。
 
-可用内存不足时会尝试降低并发。监控阈值按工作进程计算，存在采样误差。一次 Ubuntu 24.04 WSL2 测试中，`muse` 读取本地短文的进程组采样峰值为 **23.1 MiB**，启动到输出的中位数为 **12.12 ms**。公网、并发、失败样本与测量方法见[完整报告](BENCHMARKS.md)。
+可用内存不足时会尝试降低并发。监控阈值按工作进程计算，存在采样误差。历史版本的公网、并发与失败样本见[测量记录](BENCHMARKS.md)。
 
 ## 能力与边界
 
@@ -91,7 +87,7 @@ printf '%s\n' https://example.com/ https://books.toscrape.com/ |
 ## 从源码构建
 
 ```sh
-git clone https://github.com/TheAxiomWriter/YiAn.git
+git clone --branch feature/host-proxy https://github.com/TheAxiomWriter/YiAn.git
 cd YiAn
 sh build.sh
 sh scripts/check.sh

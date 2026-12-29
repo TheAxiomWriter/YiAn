@@ -137,7 +137,7 @@ def measure(cmd,env,stdin=None,kill=False):
         data=json.loads(raw)
         ds=data if isinstance(data,list) else [data]
         peak=max(row.get("worker_peak_kib",0) for row in ds)
-        return ds,dict(code=p.returncode,elapsed_ms=elapsed,parent_sample_kib=parent,worker_peak_kib=peak,
+        return ds,dict(code=p.returncode,elapsed_ms=elapsed,output_chars=len(raw.decode("utf-8")),parent_sample_kib=parent,worker_peak_kib=peak,
                        tree_sample_kib=tree,max_live=live,killed=killed)
 
 def handover(cmd,env):

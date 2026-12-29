@@ -122,7 +122,7 @@ func main() {
 	flag.BoolVar(&j.Links, "links", false, "JSON 附带正文链接")
 	flag.BoolVar(&j.Local, "local", false, "仅访问本机回环地址，用于自测")
 	flag.StringVar(&j.Proxy, "proxy", "", "覆盖系统代理，仅接受无凭据的 http://127.0.0.1:端口；账号密码请使用 HTTPS_PROXY / HTTP_PROXY 环境变量")
-	flag.BoolVar(&j.RequireProxy, "require-proxy", false, "强制代理，未配置或命中 NO_PROXY 时停止。代理必须在解析后阻止内网地址")
+	flag.BoolVar(&j.RequireProxy, "require-proxy", false, "强制代理（或设置 YIAN_REQUIRE_PROXY=1），未配置或命中 NO_PROXY 时停止。代理必须在解析后阻止内网地址")
 	flag.BoolVar(&j.NoRedirect, "no-redirect", false, "拒绝所有 HTTP 重定向（包括子资源）")
 	flag.StringVar(&batch, "batch", "", "每行一个网址，- 表示 stdin")
 	flag.IntVar(&jobs, "j", 0, "并发数，静态最多 4，动态最多 2")
@@ -186,8 +186,8 @@ func main() {
 	if j.MiB < 32 || j.MiB > 384 || j.Bytes < 1024 || j.Bytes > 8<<20 || j.Timeout < 100*time.Millisecond || j.Timeout > 10*time.Minute || j.JSBudget < 10*time.Millisecond || j.JSBudget > 60*time.Second || j.Wait < 0 || j.Wait > 30*time.Second {
 		die("invalid resource budget")
 	}
-	if j.RequireProxy && j.Local {
-		die("--local and --require-proxy cannot be combined")
+	if msg := j.applyProxyPolicy(); msg != "" {
+		die(msg)
 	}
 	if j.Proxy != "" {
 		u, e := url.Parse(j.Proxy)
