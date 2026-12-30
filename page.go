@@ -89,6 +89,7 @@ func (r *result) fail(code string, err error) {
 }
 
 type page struct {
+	life *lifetime
 	job
 	*result
 	ctx           context.Context
@@ -242,7 +243,9 @@ func (p *page) requestWithAccept(ctx context.Context, u *url.URL, post string, i
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			req.Header.Set("Origin", origin(p.current))
 		}
-		p.result.Requests++
+		if !p.life.admit(func() { p.result.Requests++ }) {
+			return out, context.Canceled
+		}
 		res, err := p.client.Do(req)
 		if err != nil {
 			var ue *url.Error

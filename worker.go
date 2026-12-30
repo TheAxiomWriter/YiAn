@@ -20,7 +20,8 @@ import (
 
 func millis(start time.Time) float64 { return float64(time.Since(start).Microseconds()) / 1000 }
 
-func navigate(j job) (r result) {
+func navigate(j job) result { return navigateOwned(j, context.Background(), nil) }
+func navigateOwned(j job, parent context.Context, life *lifetime) (r result) {
 	started := time.Now()
 	r = result{Mode: j.Mode, URL: j.URL}
 	defer func() {
@@ -35,7 +36,7 @@ func navigate(j job) (r result) {
 		r.fail("url", e)
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), j.Timeout)
+	ctx, cancel := context.WithTimeout(parent, j.Timeout)
 	defer cancel()
 	session, e := startSession(j.Session, u)
 	if e != nil {
@@ -43,6 +44,14 @@ func navigate(j job) (r result) {
 		return
 	}
 	defer func() {
+		// Cancellation used to kill the page outright. Do not turn it into
+		// a new opportunity to commit partially received session changes.
+		if parent.Err() != nil {
+			if session.lock != nil {
+				session.lock.Close()
+			}
+			return
+		}
 		if e := session.finish(); e != nil {
 			if r.Error != "" {
 				r.warn("session_save_failed")
@@ -51,7 +60,7 @@ func navigate(j job) (r result) {
 			}
 		}
 	}()
-	p := &page{ctx: ctx, job: j, result: &r}
+	p := &page{life: life, ctx: ctx, job: j, result: &r}
 	p.setup(session)
 	defer p.client.CloseIdleConnections()
 	if err := p.load(u, "", false, false); err != nil {
@@ -157,23 +166,49 @@ func limitWorker(mib int) {
 		}
 	}
 }
-func workerMain() {
+func workerMain(args []string) {
+	parent := context.Background()
+	var life *lifetime
+	if len(args) != 0 {
+		if len(args) != 1 || !strings.HasPrefix(args[0], "--cancel-fd=") {
+			os.Exit(125)
+		}
+		fd, err := ownerPipe(strings.TrimPrefix(args[0], "--cancel-fd="))
+		if err != nil || !workerFDsOK(fd) {
+			os.Exit(125)
+		}
+		// The CLI grants startup only AFTER it has registered the worker.
+		// A dead CLI never grants permission by closing the pipe.
+		var start [1]byte
+		for {
+			n, e := unix.Read(fd, start[:])
+			if e == unix.EINTR {
+				continue
+			}
+			if e != nil || n != 1 || start[0] != 1 {
+				os.Exit(125)
+			}
+			break
+		}
+		life = newLifetime(fd)
+		if !life.admit(nil) {
+			os.Exit(125)
+		}
+		parent = life.ctx
+		go func() { <-parent.Done(); time.Sleep(40 * time.Millisecond); os.Exit(125) }()
+	}
 	var j job
 	if json.NewDecoder(os.Stdin).Decode(&j) != nil || j.MiB < 32 || j.MiB > 384 {
 		os.Exit(125)
 	}
 	limitWorker(j.MiB)
-	result := navigate(j)
-	if json.NewEncoder(os.Stdout).Encode(result) != nil {
+	result := navigateOwned(j, parent, life)
+	if !life.admit(nil) || json.NewEncoder(os.Stdout).Encode(result) != nil {
 		os.Exit(125)
 	}
 }
 
-func supervise(j job) (r result) {
-	return superviseUntil(j, nil)
-}
-
-func superviseUntil(j job, interrupted <-chan os.Signal) (r result) {
+func superviseUntil(j job, ctx context.Context, life *lifetime) (r result) {
 	start := time.Now()
 	defer func() { r.WallMS = millis(start) }()
 	r = result{URL: j.URL, Mode: j.Mode}
@@ -188,7 +223,15 @@ func superviseUntil(j job, interrupted <-chan os.Signal) (r result) {
 		return
 	}
 	var output bytes.Buffer
+	control, owner, err := os.Pipe()
+	if err != nil {
+		r.fail("start", err)
+		return
+	}
+	defer owner.Close()
 	cmd := exec.Command("/proc/self/exe", "--internal-page")
+	cmd.Args = append(cmd.Args, fmt.Sprintf("--cancel-fd=%d", 3+len(cmd.ExtraFiles)))
+	cmd.ExtraFiles = append(cmd.ExtraFiles, control)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	cmd.Env = []string{fmt.Sprintf("GOMAXPROCS=%d", j.CPU), "GOTRACEBACK=none", "LANG=C.UTF-8"}
 	// The system proxy snapshot travels in the anonymous stdin pipe only.
@@ -202,12 +245,27 @@ func superviseUntil(j job, interrupted <-chan os.Signal) (r result) {
 	cmd.Stdout = &output
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	if err = cmd.Start(); err != nil {
+	if ctx.Err() != nil || !life.admit(nil) {
+		control.Close()
+		r.fail("cancelled", context.Canceled)
+		return
+	}
+	err = cmd.Start()
+	control.Close()
+	if err != nil {
 		r.fail("start", err)
 		return
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
+	// The byte fits in a fresh pipe, and no other writer exists.
+	if ctx.Err() != nil || !life.admit(func() {
+		if _, e := owner.Write([]byte{1}); e != nil {
+			owner.Close()
+		}
+	}) {
+		owner.Close()
+	}
 	timer := time.NewTimer(j.Timeout + 200*time.Millisecond)
 	defer timer.Stop()
 	interval := 5 * time.Millisecond
@@ -220,7 +278,7 @@ waiting:
 		select {
 		case err = <-done:
 			break waiting
-		case <-interrupted:
+		case <-ctx.Done():
 			reason = "cancelled"
 		case <-timer.C:
 			reason = "timeout"
@@ -251,6 +309,16 @@ waiting:
 			}
 		}
 		if reason != "" {
+			owner.Close()
+			// Let a blocked HTTP request unwind; enforce termination even if the
+			// worker is stuck in a syscall, JS or an output write.
+			if reason == "cancelled" {
+				select {
+				case err = <-done:
+					break waiting
+				case <-time.After(60 * time.Millisecond):
+				}
+			}
 			_ = cmd.Process.Kill()
 			err = <-done
 			break

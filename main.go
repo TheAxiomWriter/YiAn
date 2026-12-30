@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -67,22 +68,22 @@ func loadFields(path string) (map[string]string, error) {
 	}
 	return m, nil
 }
-func printResult(r result, format string, batch, first bool) {
+func printResult(out io.Writer, r result, format string, batch, first bool) {
 	if format == "json" || format == "jsonl" {
 		if format == "json" && batch && !first {
-			fmt.Print(",")
+			fmt.Fprint(out, ",")
 		}
-		_ = json.NewEncoder(os.Stdout).Encode(r)
+		_ = json.NewEncoder(out).Encode(r)
 		return
 	}
 	if batch {
 		if !first {
-			fmt.Println()
+			fmt.Fprintln(out)
 		}
-		fmt.Printf("---- %s ----\n", cut(flatten(r.URL), 1024))
+		fmt.Fprintf(out, "---- %s ----\n", cut(flatten(r.URL), 1024))
 	}
 	if r.Text != "" {
-		fmt.Println(r.Text)
+		fmt.Fprintln(out, r.Text)
 	}
 	if len(r.Signals) != 0 {
 		fmt.Fprintln(os.Stderr, "yian:", strings.Join(r.Signals, ", "))
@@ -93,8 +94,8 @@ func printResult(r result, format string, batch, first bool) {
 }
 
 func main() {
-	if len(os.Args) == 2 && os.Args[1] == "--internal-page" {
-		workerMain()
+	if len(os.Args) >= 2 && os.Args[1] == "--internal-page" {
+		workerMain(os.Args[2:])
 		return
 	}
 	runtime.GOMAXPROCS(2)
@@ -131,6 +132,15 @@ func main() {
 	flag.DurationVar(&j.Timeout, "timeout", 12*time.Second, "每页总时限，交互默认 180s")
 	flag.DurationVar(&j.JSBudget, "js-time", 4*time.Second, "每次导航脚本时限，含脚本网络请求")
 	flag.DurationVar(&j.Wait, "wait", 500*time.Millisecond, "定时任务最多等多久，队列空立即退出")
+	var owner int
+	flag.Func("cancel-fd", "继承的只读取消管道，写端关闭即停止", func(value string) error {
+		if owner != 0 {
+			return errors.New("duplicate cancel-fd")
+		}
+		var err error
+		owner, err = ownerPipe(value)
+		return err
+	})
 	flag.Parse()
 	if showVersion {
 		fmt.Println("易安 YiAn", version, runtime.GOOS, runtime.GOARCH, runtime.Version())
@@ -202,6 +212,29 @@ func main() {
 		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"profile": name, "mode": j.Mode, "jobs": jobs, "cpu_per_worker": j.CPU, "worker_mib": j.MiB, "max_bytes": j.Bytes, "timeout": j.Timeout.String(), "js_time": j.JSBudget.String(), "wait": j.Wait.String(), "proxy": j.proxySummary()})
 		return
 	}
+	var life *lifetime
+	if j.Interactive && owner != 0 {
+		die("--cancel-fd requires non-interactive mode")
+	}
+	if !j.Interactive {
+		life = newLifetime(owner)
+		signals := make(chan os.Signal, 1)
+		signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+		go func() {
+			select {
+			case <-signals:
+				life.stop()
+			case <-life.ctx.Done():
+			}
+			// Last resort for a blocked user-supplied input or output descriptor.
+			<-life.ctx.Done()
+			time.Sleep(180 * time.Millisecond)
+			os.Exit(1)
+		}()
+		if !life.admit(nil) {
+			os.Exit(1)
+		}
+	}
 	urls := flag.Args()
 	if batch != "" {
 		if len(urls) > 0 {
@@ -261,35 +294,35 @@ func main() {
 		if e != nil {
 			die("cannot read terminal state")
 		}
-		stopping := make(chan os.Signal, 1)
-		signal.Notify(stopping, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-		r := superviseUntil(jobURL(j, urls[0]), stopping)
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+		r := superviseUntil(jobURL(j, urls[0]), ctx, nil)
 		_ = term.Restore(int(t.Fd()), saved)
-		signal.Stop(stopping)
+		stop()
 		t.Close()
-		printResult(r, j.Format, false, true)
+		printResult(os.Stdout, r, j.Format, false, true)
 		if !r.OK {
 			os.Exit(1)
 		}
 		return
 	}
+	out := life.output(j.Timeout)
 	array := len(urls) > 1 || batch != ""
 	if array && j.Format == "json" {
-		fmt.Println("[")
+		fmt.Fprintln(out, "[")
 	}
 	failed := false
-	ordered(len(urls), jobs, func() int { return capacity(jobs, j.MiB) },
-		func(i int) result { return supervise(jobURL(j, urls[i])) },
+	ordered(life, len(urls), jobs, func() int { return capacity(jobs, j.MiB) },
+		func(i int) result { return superviseUntil(jobURL(j, urls[i]), life.ctx, life) },
 		func(i int, r result) {
-			printResult(r, j.Format, array, i == 0)
+			printResult(out, r, j.Format, array, i == 0)
 			if !r.OK {
 				failed = true
 			}
 		})
 	if array && j.Format == "json" {
-		fmt.Println("]")
+		fmt.Fprintln(out, "]")
 	}
-	if failed {
+	if failed || !life.admit(nil) {
 		os.Exit(1)
 	}
 }
