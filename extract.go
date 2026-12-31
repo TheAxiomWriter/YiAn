@@ -341,6 +341,10 @@ func (w *writer) node(n *html.Node) {
 			w.line(2)
 			return
 		}
+		w.p.warn("format_fallback")
+		if tag == "table" {
+			w.p.warn("table_structure_incomplete")
+		}
 	}
 	block := 0
 	switch tag {

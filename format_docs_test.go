@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -36,6 +37,9 @@ func TestDocumentFallback(t *testing.T) {
 		p.Format = "doc-md"
 		if err := p.extract(); err != nil || !strings.Contains(p.Text, "API") || !strings.Contains(p.Text, "value") || strings.Contains(p.Text, "| ---") || strings.Contains(p.Text, "**API**") {
 			t.Errorf("%v fallback %q", err, p.Text)
+		}
+		if !slices.Contains(p.Signals, "format_fallback") || slices.Contains(p.Signals, "table_structure_incomplete") != strings.HasPrefix(src, "<table") {
+			t.Errorf("missing or incorrect fallback notice: %v", p.Signals)
 		}
 	}
 }
