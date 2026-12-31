@@ -80,10 +80,17 @@ func availableMiB(read func(string) ([]byte, error)) int64 {
 
 // Refill free slots without waiting for a whole wave. Backpressure limits
 // pending pages (including completed results) behind a slow earlier URL.
-func ordered(count, jobs int, capacity func() int, run func(int) result, emit func(int, result)) {
+func ordered(life *lifetime, count, jobs int, capacity func() int, run func(int) result, emit func(int, result)) {
 	if jobs == 1 {
 		for i := 0; i < count; i++ {
-			emit(i, run(i))
+			if !life.admit(nil) {
+				return
+			}
+			r := run(i)
+			if !life.admit(nil) {
+				return
+			}
+			emit(i, r)
 		}
 		return
 	}
@@ -95,18 +102,28 @@ func ordered(count, jobs int, capacity func() int, run func(int) result, emit fu
 	pending := make(map[int]result)
 	next, head, running := 0, 0, 0
 	for head < count {
+		if !life.admit(nil) {
+			pending = nil
+			for ; running > 0; running-- {
+				<-done
+			}
+			return
+		}
 		active := max(1, min(jobs, capacity()))
-		for next < count && running < active && next-head < 2*jobs {
+		for next < count && running < active && next-head < 2*jobs && life.admit(nil) {
 			go func(i int) { done <- item{i, run(i)} }(next)
 			running++
 			next++
+		}
+		if running == 0 {
+			return
 		}
 		v := <-done
 		running--
 		pending[v.i] = v.r
 		for {
 			r, ok := pending[head]
-			if !ok {
+			if !ok || !life.admit(nil) {
 				break
 			}
 			emit(head, r)

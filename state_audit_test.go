@@ -162,7 +162,7 @@ func TestCapacityAtAncestors(t *testing.T) {
 func TestOrderedRefill(t *testing.T) {
 	ready := make(chan struct{})
 	index := 0
-	ordered(12, 2, func() int { return 2 }, func(i int) result {
+	ordered(nil, 12, 2, func() int { return 2 }, func(i int) result {
 		if i == 0 {
 			select {
 			case <-ready:
