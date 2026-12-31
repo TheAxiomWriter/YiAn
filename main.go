@@ -124,6 +124,7 @@ func main() {
 	flag.StringVar(&fields, "fields", "", "表单 JSON 文件，- 表示 stdin")
 	flag.BoolVar(&j.Interactive, "interactive", false, "人工终端填表、确认或刷新验证页")
 	flag.BoolVar(&j.Links, "links", false, "JSON 附带正文链接")
+	flag.BoolVar(&j.ReportCoverage, "report-coverage", false, "JSON 标明静态正文提取范围是否完整")
 	flag.BoolVar(&j.Local, "local", false, "仅访问本机回环地址，用于自测")
 	flag.StringVar(&j.Proxy, "proxy", "", "覆盖系统代理，仅接受无凭据的 http://127.0.0.1:端口；账号密码请使用 HTTPS_PROXY / HTTP_PROXY 环境变量")
 	flag.BoolVar(&j.RequireProxy, "require-proxy", false, "强制代理（或设置 YIAN_REQUIRE_PROXY=1），未配置或命中 NO_PROXY 时停止。代理必须在解析后阻止内网地址")

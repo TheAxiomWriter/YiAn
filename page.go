@@ -30,6 +30,7 @@ type job struct {
 	RequireProxy                                              bool
 	NoRedirect                                                bool
 	WantOutline                                               bool
+	ReportCoverage                                            bool
 	Section                                                   int
 	IfContentSHA256                                           string
 	Proxy                                                     string
@@ -42,6 +43,7 @@ type job struct {
 }
 
 type result struct {
+	Coverage         string        `json:"coverage,omitempty"`
 	StructuredData   []string      `json:"structured_data,omitempty"`
 	Redirects        int           `json:"redirects"`
 	Proxied          int           `json:"proxied_requests,omitempty"`
@@ -89,6 +91,9 @@ func (r *result) fail(code string, err error) {
 		err = failure
 	}
 	r.OK = false
+	if r.Coverage != "" {
+		r.Coverage = "incomplete"
+	}
 	r.Error = code
 	if err != nil {
 		r.Detail = cut(clean(err.Error()), 300)

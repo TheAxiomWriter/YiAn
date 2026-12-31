@@ -485,5 +485,16 @@ func (p *page) extract() error {
 		p.warn("text_truncated")
 	}
 	p.Text = strings.TrimSpace(w.b.String())
+	// Only the chosen static article, never the DOM, hidden text or a future
+	// dynamic page. Read the writer bit even when the warning list is full.
+	if p.ReportCoverage {
+		p.Coverage = "unknown"
+		if w.truncated {
+			p.Coverage = "incomplete"
+		} else if p.job.Mode == "static" && p.Select == "" && !p.markdown() &&
+			p.Text != "" && len(p.Signals) == 0 && !p.Interactive && p.Submit == "" {
+			p.Coverage = "complete"
+		}
+	}
 	return nil
 }
