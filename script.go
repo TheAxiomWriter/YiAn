@@ -123,6 +123,24 @@ func (p *page) runJS() error {
 	if !ok {
 		return errors.New("invalid JS dispatch")
 	}
+	if p.ReducedMotion {
+		// A read-only preference snapshot; never remove timers or skip scripts.
+		value, err := vm.RunString(`(function (unsupported) {
+			globalThis.matchMedia = function (input) {
+				const media = String(input).trim().toLowerCase()
+				const m = /^\(\s*prefers-reduced-motion\s*:\s*(reduce|no-preference)\s*\)$/.exec(media)
+				if (!m) { unsupported(); throw new TypeError("unsupported media query") }
+				return Object.freeze({matches:m[1] === "reduce", media:media})
+			}
+		})`)
+		initPreference, valid := goja.AssertFunction(value)
+		if err != nil || !valid {
+			return errors.New("cannot initialize motion preference")
+		}
+		if _, err := initPreference(goja.Undefined(), vm.ToValue(func() { p.warn("dynamic_incomplete") })); err != nil {
+			return errors.New("cannot install motion preference")
+		}
+	}
 
 	for i, n := range query(p.root, "script") {
 		if i >= 32 {

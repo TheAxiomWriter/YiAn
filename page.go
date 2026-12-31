@@ -32,6 +32,7 @@ type job struct {
 	WantOutline                                               bool
 	ReportCoverage                                            bool
 	ImageIndex                                                bool
+	ReducedMotion                                             bool
 	Section                                                   int
 	IfContentSHA256                                           string
 	Proxy                                                     string

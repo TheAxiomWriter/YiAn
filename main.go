@@ -119,6 +119,7 @@ func main() {
 	flag.Func("if-content-sha256", "精读时要求目录页的内容摘要仍匹配", j.setContentHash)
 	flag.StringVar(&j.Expect, "expect", "", "正文必须包含指定文字")
 	flag.StringVar(&j.Click, "click", "", "JS 模式触发匹配元素的 click 事件")
+	flag.BoolVar(&j.ReducedMotion, "experiment-reduced-motion", false, "仅在已选择的 JS 模式发送减弱动态效果偏好（实验）")
 	flag.StringVar(&j.Session, "session", "", "独立会话名，仅同源，Cookie 明文保存")
 	flag.StringVar(&j.Submit, "submit", "", "选择一个表单并明确提交")
 	flag.StringVar(&fields, "fields", "", "表单 JSON 文件，- 表示 stdin")
@@ -176,6 +177,9 @@ func main() {
 	}
 	if j.Click != "" && j.Mode != "js" {
 		die("--click requires --mode js")
+	}
+	if j.ReducedMotion && (j.Mode != "js" || j.Session != "" || j.Interactive || j.Submit != "") {
+		die("--experiment-reduced-motion requires anonymous --mode js")
 	}
 	if j.WantOutline {
 		explicitFormat := false

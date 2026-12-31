@@ -80,11 +80,17 @@ func navigateOwned(j job, parent context.Context, life *lifetime) (r result) {
 		if gate == "" && p.Status >= 200 && p.Status < 300 && j.Mode == "js" {
 			prior := len(r.Signals)
 			if err := p.runJS(); err != nil {
+				if j.ReducedMotion {
+					r.warn("dynamic_incomplete")
+				}
 				_ = p.extract()
 				r.fail("javascript", err)
 				return
 			}
 			scriptWarnings = len(r.Signals) > prior
+			if j.ReducedMotion && scriptWarnings {
+				r.warn("dynamic_incomplete")
+			}
 			p.Title = cut(plain(first(p.root, "title")), 400)
 			gate = p.challenge()
 		}
