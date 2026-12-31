@@ -140,7 +140,7 @@ type routes struct {
 	result                *result
 }
 
-func proxyTransport(raw string) (*http.Transport, error) {
+func proxyTransport(raw string, life *lifetime) (*http.Transport, error) {
 	endpoint, e := parseProxy(raw)
 	if e != nil || endpoint == nil {
 		return nil, e
@@ -150,6 +150,7 @@ func proxyTransport(raw string) (*http.Transport, error) {
 	// reach an intranet proxy but is never reused for direct destinations.
 	tr.Proxy = http.ProxyURL(endpoint)
 	tr.DialContext = (&net.Dialer{Timeout: 5 * time.Second}).DialContext
+	life.guardTransport(tr)
 	tr.OnProxyConnectResponse = func(_ context.Context, _ *url.URL, _ *http.Request, r *http.Response) error {
 		if r.StatusCode == http.StatusProxyAuthRequired {
 			return proxyAuth
@@ -163,17 +164,18 @@ func proxyTransport(raw string) (*http.Transport, error) {
 }
 func (p *page) network() http.RoundTripper {
 	plain := transport(p.Local)
+	p.life.guardTransport(plain)
 	cfg := p.EnvProxy
 	if p.Local || (p.Proxy == "" && !p.RequireProxy && cfg.HTTPProxy == "" && cfg.HTTPSProxy == "") {
 		return plain
 	}
 	rt := &routes{direct: plain, required: p.RequireProxy, explicit: p.Proxy != "", result: p.result}
 	if rt.explicit {
-		rt.httpsProxy, rt.httpsErr = proxyTransport(p.Proxy)
+		rt.httpsProxy, rt.httpsErr = proxyTransport(p.Proxy, p.life)
 		return rt
 	}
-	rt.httpProxy, rt.httpErr = proxyTransport(cfg.HTTPProxy)
-	rt.httpsProxy, rt.httpsErr = proxyTransport(cfg.HTTPSProxy)
+	rt.httpProxy, rt.httpErr = proxyTransport(cfg.HTTPProxy, p.life)
+	rt.httpsProxy, rt.httpsErr = proxyTransport(cfg.HTTPSProxy, p.life)
 	// Use x/net for NO_PROXY and CGI matching only. Credentials never enter
 	// that parser. Errors on the selected scheme are handled explicitly.
 	match := httpproxy.Config{NoProxy: cfg.NoProxy, CGI: cfg.CGI}

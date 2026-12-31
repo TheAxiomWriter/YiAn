@@ -15,10 +15,11 @@ import (
 // explicit data, and failure of either endpoint all withdraw permission.
 // Business stdin is unrelated: finishing a batch input does not cancel it.
 type lifetime struct {
-	ctx    context.Context
-	cancel context.CancelFunc
-	mu     sync.Mutex
-	fds    []unix.PollFd
+	ctx     context.Context
+	cancel  context.CancelFunc
+	mu      sync.Mutex
+	fds     []unix.PollFd
+	permits []*os.File
 }
 
 // An explicit role, never a guessed descriptor. Do not read a terminal,
@@ -59,7 +60,9 @@ func workerFDsOK(owner int) bool {
 	return true
 }
 
-func newLifetime(owner int) *lifetime {
+func newLifetime(owner int) *lifetime { return watchOwner(owner) }
+
+func watchOwner(owner int, permits ...*os.File) *lifetime {
 	l := new(lifetime)
 	l.ctx, l.cancel = context.WithCancel(context.Background())
 	if owner != 0 {
@@ -70,18 +73,23 @@ func newLifetime(owner int) *lifetime {
 		// Report ERR/HUP even when no bytes have yet been written.
 		l.fds = append(l.fds, unix.PollFd{Fd: 1})
 	}
+	for _, permit := range permits {
+		if permit == nil {
+			continue
+		}
+		// Only ERR/HUP here. The worker consumes replies synchronously.
+		l.permits = append(l.permits, permit)
+		l.fds = append(l.fds, unix.PollFd{Fd: int32(permit.Fd())})
+	}
 	if len(l.fds) > 0 {
-		// Process-scoped watcher. Poll has level semantics; a close between
-		// initial registration and the first request remains visible.
-		ready := make(chan struct{})
+		// Install the immutable descriptor set before starting the watcher.
+		// A close is level-triggered, and admit checks it synchronously too.
+		fds := append([]unix.PollFd(nil), l.fds...)
 		go func() {
-			fds := append([]unix.PollFd(nil), l.fds...)
-			close(ready)
 			if lostOwner(fds, -1) {
 				l.stop()
 			}
 		}()
-		<-ready
 	}
 	return l
 }

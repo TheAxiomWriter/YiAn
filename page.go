@@ -243,7 +243,10 @@ func (p *page) requestWithAccept(ctx context.Context, u *url.URL, post string, i
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			req.Header.Set("Origin", origin(p.current))
 		}
-		if !p.life.admit(func() { p.result.Requests++ }) {
+		if err := p.life.requestPermit(ctx, p.result.Requests+1); err != nil {
+			return out, err
+		}
+		if ctx.Err() != nil || !p.life.admit(func() { p.result.Requests++ }) {
 			return out, context.Canceled
 		}
 		res, err := p.client.Do(req)

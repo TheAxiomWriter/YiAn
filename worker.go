@@ -170,11 +170,25 @@ func workerMain(args []string) {
 	parent := context.Background()
 	var life *lifetime
 	if len(args) != 0 {
-		if len(args) != 1 || !strings.HasPrefix(args[0], "--cancel-fd=") {
+		if len(args) > 3 || !strings.HasPrefix(args[0], "--cancel-fd=") {
 			os.Exit(125)
 		}
 		fd, err := ownerPipe(strings.TrimPrefix(args[0], "--cancel-fd="))
-		if err != nil || !workerFDsOK(fd) {
+		if err != nil {
+			os.Exit(125)
+		}
+		var permits []*os.File
+		for _, arg := range args[1:] {
+			if !strings.HasPrefix(arg, "--permit-fd=") {
+				os.Exit(125)
+			}
+			permit, e := permitSocket(strings.TrimPrefix(arg, "--permit-fd="))
+			if e != nil || (len(permits) > 0 && permit.Fd() == permits[0].Fd()) {
+				os.Exit(125)
+			}
+			permits = append(permits, permit)
+		}
+		if !workerFDsOK(fd) {
 			os.Exit(125)
 		}
 		// The CLI grants startup only AFTER it has registered the worker.
@@ -190,7 +204,7 @@ func workerMain(args []string) {
 			}
 			break
 		}
-		life = newLifetime(fd)
+		life = watchOwner(fd, permits...)
 		if !life.admit(nil) {
 			os.Exit(125)
 		}
@@ -232,6 +246,27 @@ func superviseUntil(j job, ctx context.Context, life *lifetime) (r result) {
 	cmd := exec.Command("/proc/self/exe", "--internal-page")
 	cmd.Args = append(cmd.Args, fmt.Sprintf("--cancel-fd=%d", 3+len(cmd.ExtraFiles)))
 	cmd.ExtraFiles = append(cmd.ExtraFiles, control)
+	var supervisor, worker *os.File
+	if life != nil {
+		pair, e := unix.Socketpair(unix.AF_UNIX, unix.SOCK_SEQPACKET|unix.SOCK_NONBLOCK|unix.SOCK_CLOEXEC, 0)
+		if e != nil {
+			control.Close()
+			r.fail("start", e)
+			return
+		}
+		supervisor = os.NewFile(uintptr(pair[0]), "supervisor")
+		worker = os.NewFile(uintptr(pair[1]), "worker")
+		defer supervisor.Close()
+		defer worker.Close()
+		addPermit := func(endpoint *os.File) {
+			cmd.Args = append(cmd.Args, fmt.Sprintf("--permit-fd=%d", 3+len(cmd.ExtraFiles)))
+			cmd.ExtraFiles = append(cmd.ExtraFiles, endpoint)
+		}
+		for _, endpoint := range life.permits {
+			addPermit(endpoint)
+		}
+		addPermit(worker)
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	cmd.Env = []string{fmt.Sprintf("GOMAXPROCS=%d", j.CPU), "GOTRACEBACK=none", "LANG=C.UTF-8"}
 	// The system proxy snapshot travels in the anonymous stdin pipe only.
@@ -252,12 +287,26 @@ func superviseUntil(j job, ctx context.Context, life *lifetime) (r result) {
 	}
 	err = cmd.Start()
 	control.Close()
+	if worker != nil {
+		worker.Close()
+	}
 	if err != nil {
 		r.fail("start", err)
 		return
 	}
 	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
+	var served chan struct{}
+	if supervisor != nil {
+		served = make(chan struct{})
+		go life.servePermits(supervisor, served)
+	}
+	go func() {
+		err := cmd.Wait()
+		if served != nil {
+			<-served
+		}
+		done <- err
+	}()
 	// The byte fits in a fresh pipe, and no other writer exists.
 	if ctx.Err() != nil || !life.admit(func() {
 		if _, e := owner.Write([]byte{1}); e != nil {

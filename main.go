@@ -133,6 +133,15 @@ func main() {
 	flag.DurationVar(&j.JSBudget, "js-time", 4*time.Second, "每次导航脚本时限，含脚本网络请求")
 	flag.DurationVar(&j.Wait, "wait", 500*time.Millisecond, "定时任务最多等多久，队列空立即退出")
 	var owner int
+	var permit *os.File
+	flag.Func("permit-fd", "单页宿主的逐次请求许可通道", func(value string) error {
+		if permit != nil {
+			return errors.New("duplicate permit-fd")
+		}
+		var err error
+		permit, err = permitSocket(value)
+		return err
+	})
 	flag.Func("cancel-fd", "继承的只读取消管道，写端关闭即停止", func(value string) error {
 		if owner != 0 {
 			return errors.New("duplicate cancel-fd")
@@ -142,6 +151,9 @@ func main() {
 		return err
 	})
 	flag.Parse()
+	if permit != nil && (owner == 0 || batch != "" || flag.NArg() != 1 || j.Interactive || showConfig || showVersion) {
+		die("--permit-fd requires --cancel-fd and one non-interactive URL")
+	}
 	if showVersion {
 		fmt.Println("易安 YiAn", version, runtime.GOOS, runtime.GOARCH, runtime.Version())
 		return
@@ -217,7 +229,7 @@ func main() {
 		die("--cancel-fd requires non-interactive mode")
 	}
 	if !j.Interactive {
-		life = newLifetime(owner)
+		life = watchOwner(owner, permit)
 		signals := make(chan os.Signal, 1)
 		signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 		go func() {
