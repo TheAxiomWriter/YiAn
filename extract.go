@@ -372,6 +372,9 @@ func (w *writer) node(n *html.Node) {
 		w.line(2)
 		return
 	case "img":
+		if w.p.ImageIndex {
+			w.p.indexImage(n)
+		}
 		w.write(flatten(attr(n, "alt")))
 		return
 	}

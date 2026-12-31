@@ -31,6 +31,7 @@ type job struct {
 	NoRedirect                                                bool
 	WantOutline                                               bool
 	ReportCoverage                                            bool
+	ImageIndex                                                bool
 	Section                                                   int
 	IfContentSHA256                                           string
 	Proxy                                                     string
@@ -43,6 +44,7 @@ type job struct {
 }
 
 type result struct {
+	Images           []imageRef    `json:"images,omitempty"`
 	Coverage         string        `json:"coverage,omitempty"`
 	StructuredData   []string      `json:"structured_data,omitempty"`
 	Redirects        int           `json:"redirects"`
@@ -91,6 +93,7 @@ func (r *result) fail(code string, err error) {
 		err = failure
 	}
 	r.OK = false
+	r.Images = nil
 	if r.Coverage != "" {
 		r.Coverage = "incomplete"
 	}
