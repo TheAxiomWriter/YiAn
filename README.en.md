@@ -1,5 +1,7 @@
 <p align="center"><img src="docs/banner.svg" alt="YiAn · 易安轻量无头浏览器" width="100%"></p>
 
+> **0.2.2-rc.2** is an isolated preview. The v0.2.1 download below remains stable. See CLI.md for the per-batch 429 stop policy and structured warnings.
+
 [简体中文](README.md)　·　**English**　·　[Download v0.2.1](https://github.com/TheAxiomWriter/YiAn/releases/tag/v0.2.1)　·　[CLI guide · 中文](CLI.md)　·　[Measurements](BENCHMARKS.md)　·　[Security](SECURITY.md)
 
 [![Linux CI on main](https://github.com/TheAxiomWriter/YiAn/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TheAxiomWriter/YiAn/actions/workflows/ci.yml)

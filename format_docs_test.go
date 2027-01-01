@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -27,6 +28,8 @@ func TestDocumentMarkdown(t *testing.T) {
 func TestDocumentFallback(t *testing.T) {
 	for _, src := range []string{
 		`<table><tr><th>API</th></tr><tr><td colspan="2">value</td></tr></table>`,
+		`<table><tr><th>API</th></tr><tr><td><table><tr><td>value</td></tr></table></td></tr></table>`,
+		`<a href="/api"><table><tr><th>API</th></tr><tr><td rowspan="2">value</td></tr><tr></tr></table></a>`,
 		`<table><tr><td>API</td></tr><tr><td>value</td></tr></table>`,
 		`<table><tr><th>API</th></tr><tr><td>value</td><td>extra</td></tr></table>`,
 		`<table><caption>Details</caption><tr><th>API</th></tr><tr><td>value</td></tr></table>`,
@@ -38,8 +41,51 @@ func TestDocumentFallback(t *testing.T) {
 		if err := p.extract(); err != nil || !strings.Contains(p.Text, "API") || !strings.Contains(p.Text, "value") || strings.Contains(p.Text, "| ---") || strings.Contains(p.Text, "**API**") {
 			t.Errorf("%v fallback %q", err, p.Text)
 		}
-		if !slices.Contains(p.Signals, "format_fallback") || slices.Contains(p.Signals, "table_structure_incomplete") != strings.HasPrefix(src, "<table") {
+		if !slices.Contains(p.Signals, "format_fallback") || slices.Contains(p.Signals, tableStructureIncomplete) != strings.Contains(src, "<table") {
 			t.Errorf("missing or incorrect fallback notice: %v", p.Signals)
+		}
+	}
+}
+
+func TestTableWarningOnStructuredOutput(t *testing.T) {
+	const complex = `<table><tr><th>Region</th><th>Units</th></tr><tr><td colspan="2">North</td></tr><tr><td>South</td><td><table><tr><td>28</td></tr></table></td></tr></table>`
+	const simple = `<table><tr><th>Region</th><th>Units</th></tr><tr><td>North</td><td>28</td></tr></table>`
+	for _, tc := range []struct {
+		name, body string
+		warning    bool
+	}{
+		{"complex", complex, true},
+		{"simple", simple, false},
+		{"hidden", "<div hidden>" + complex + "</div>", false},
+	} {
+		for _, format := range []string{"json", "jsonl"} {
+			t.Run(tc.name+"/"+format, func(t *testing.T) {
+				src := "<article><p>Before</p>" + tc.body + "<p>After</p></article>"
+				p := auditPage(t, src)
+				p.job.Mode = "static"
+				p.Format = format
+				p.ReportCoverage = true
+				if err := p.extract(); err != nil {
+					t.Fatal(err)
+				}
+				var out bytes.Buffer
+				printResult(&out, *p.result, format, false, true)
+				var got result
+				if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+					t.Fatal(err)
+				}
+				if slices.Contains(got.Signals, tableStructureIncomplete) != tc.warning {
+					t.Fatalf("wrong warnings: %v", got.Signals)
+				}
+				if got.Coverage != "complete" {
+					t.Fatalf("body text coverage: %q", got.Coverage)
+				}
+				plain := auditPage(t, src)
+				plain.Format = "text"
+				if err := plain.extract(); err != nil || got.Text != plain.Text {
+					t.Fatalf("ordinary text changed: %q / %q (%v)", got.Text, plain.Text, err)
+				}
+			})
 		}
 	}
 }

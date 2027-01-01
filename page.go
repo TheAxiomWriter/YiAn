@@ -19,7 +19,7 @@ import (
 	"golang.org/x/net/html/charset"
 )
 
-const version = "0.2.1"
+const version = "0.2.2-rc.2"
 const maxText = 384 << 10
 const maxNodes = 45000
 const maxDepth = 180
@@ -46,6 +46,7 @@ type job struct {
 
 type result struct {
 	Images           []imageRef    `json:"images,omitempty"`
+	ImagesOmitted    int           `json:"images_omitted,omitempty"`
 	Coverage         string        `json:"coverage,omitempty"`
 	StructuredData   []string      `json:"structured_data,omitempty"`
 	Redirects        int           `json:"redirects"`
@@ -87,6 +88,19 @@ func (r *result) warn(s string) {
 		r.Signals = append(r.Signals, s)
 	}
 }
+func (r *result) hasBodyWarnings() bool {
+	for _, warning := range r.Signals {
+		switch warning {
+		case tableStructureIncomplete, imageRefsLimited, imageRefsOmitted:
+			// These warnings concern table formatting or the optional image
+			// index. They do not imply omitted text in the chosen article.
+		default:
+			return true
+		}
+	}
+	return false
+}
+
 func (r *result) fail(code string, err error) {
 	var failure *proxyFailure
 	if errors.As(err, &failure) {
@@ -95,6 +109,7 @@ func (r *result) fail(code string, err error) {
 	}
 	r.OK = false
 	r.Images = nil
+	r.ImagesOmitted = 0
 	if r.Coverage != "" {
 		r.Coverage = "incomplete"
 	}

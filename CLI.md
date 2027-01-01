@@ -1,5 +1,13 @@
 # 易安命令行手册
 
+## 0.2.2-rc.2 预发布说明
+
+- 批内限流。当页面返回 HTTP 429 或 `rate_limited`，本批尚未准入的相同主机输入会保留原位置，返回 `error=skipped`、`detail=rate_limited`、`requests=0`。初始和最终主机均计入，忽略大小写、末尾点、协议与端口。不同主机可继续。并行时已经准入的页面仍可完成，内部子请求与重定向仍遵循各自限制。需要严格按输入顺序逐页准入时用 `-j 1`。下批不继承该表，调用方仍须遵守站点限流与 Retry-After。
+- 复杂表格保留可提取的文字。JSON 和 JSONL 的 `warnings` 会报告 `table_structure_incomplete`。使用 `--format doc-md` 请一并读取 stderr 中的降级提示，stdout 保持纯正文。`coverage` 指选定正文文本范围，不能证明表格结构完整。
+- `--image-index --format json` 仅列出静态正文中至多 20 条展示引用，不请求图片。相对路径按文档基址解析。不可展示或超额时返回 `images_omitted` 和 `image_refs_omitted`，不泄露省略地址。计数限于已遍历的可见正文。
+- JS 模式提供只读的 `matchMedia` 快照，普通模式为 `prefers-reduced-motion: no-preference`。仅显式传入 `--experiment-reduced-motion` 才选择 `reduce`。其他媒体查询按不匹配处理，附 `dynamic_incomplete`，无样式计算或变化事件。计时器继续受原预算约束。
+- 匿名 Cookie 仅在一次页面导航中保留，同批不同输入不共享。命名会话需单独授权。进程释放不能证明操作系统无痕。
+
 下文从解压后的 `yian-portable` 目录运行。程序也可单文件复制。`--profile` 优先于环境变量 `YIAN_PROFILE`、文件名 `yian-muse` / `yian-gemini` / `yian-dot` 和默认的 `muse`。命令行预设名不区分大小写。预设只改变资源预算，命名会话需另行指定。
 
 ## 系统代理与认证

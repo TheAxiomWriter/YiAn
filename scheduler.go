@@ -1,10 +1,15 @@
 package main
 
 import (
+	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+
+	"golang.org/x/net/idna"
 )
 
 // Read the host and visible cgroup ancestors. Missing host information
@@ -76,6 +81,61 @@ func availableMiB(read func(string) ([]byte, error)) int64 {
 		}
 	}
 	return available
+}
+
+func batchHostname(raw string) string {
+	u, err := parseURL(raw)
+	if err != nil {
+		return ""
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return ip.Unmap().String()
+	}
+	if ascii, err := idna.Lookup.ToASCII(host); err == nil {
+		return strings.TrimSuffix(ascii, ".")
+	}
+	return host
+}
+
+// Observe a rate-limited navigation before its result enters the ordered
+// output queue. Pages already admitted may finish on the same host.
+func stopOnRateLimit(urls []string, j job, run func(int) result) func(int) result {
+	if len(urls) < 2 {
+		return run
+	}
+	var mu sync.Mutex
+	var limited map[string]struct{}
+	return func(i int) result {
+		raw := urls[i]
+		mu.Lock()
+		skip := false
+		if len(limited) != 0 {
+			_, skip = limited[batchHostname(raw)]
+		}
+		mu.Unlock()
+		if skip {
+			r := result{URL: raw, Mode: j.Mode, Error: "skipped", Detail: "rate_limited"}
+			if j.readingMode() {
+				r.redactSources()
+			}
+			return r
+		}
+		r := run(i)
+		if r.Status == http.StatusTooManyRequests || r.Error == "rate_limited" {
+			mu.Lock()
+			if limited == nil {
+				limited = make(map[string]struct{}, 2)
+			}
+			for _, address := range [2]string{raw, r.Final} {
+				if host := batchHostname(address); host != "" {
+					limited[host] = struct{}{}
+				}
+			}
+			mu.Unlock()
+		}
+		return r
+	}
 }
 
 // Refill free slots without waiting for a whole wave. Backpressure limits

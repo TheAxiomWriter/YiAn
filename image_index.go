@@ -6,6 +6,9 @@ import (
 	"golang.org/x/net/html"
 )
 
+const imageRefsLimited = "image_limit"
+const imageRefsOmitted = "image_refs_omitted"
+
 // These are untrusted display references, never fetch targets. Work is bounded
 // by the existing article traversal; only inspect immediate caption siblings.
 type imageRef struct {
@@ -46,25 +49,26 @@ func imageContext(n *html.Node) string {
 	return ""
 }
 
-func (p *page) indexImage(n *html.Node) {
+func (p *page) indexImage(n *html.Node) bool {
 	if len(p.Images) >= 20 {
-		p.warn("image_limit")
-		return
+		p.warn(imageRefsLimited)
+		return false
 	}
 	src := strings.TrimSpace(attr(n, "src"))
 	if src == "" || strings.HasPrefix(src, "#") || len(src) > 2048 || p.base == nil {
-		return
+		return false
 	}
 	u, err := resolve(p.base, src)
 	if err != nil || !publicProxyTarget(u) {
-		return
+		return false
 	}
 	redacted := u.RawQuery != "" || u.Fragment != "" || u.ForceQuery
 	u.RawQuery, u.Fragment, u.RawFragment, u.ForceQuery = "", "", "", false
 	display := u.String()
 	if len(display) > 2048 {
-		p.warn("image_limit")
-		return
+		p.warn(imageRefsLimited)
+		return false
 	}
 	p.Images = append(p.Images, imageRef{ID: len(p.Images) + 1, DisplayURL: display, Alt: cut(flatten(attr(n, "alt")), 320), Context: imageContext(n), Redacted: redacted})
+	return true
 }

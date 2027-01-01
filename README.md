@@ -1,5 +1,7 @@
 <p align="center"><img src="docs/banner.svg" alt="YiAn · 易安轻量无头浏览器" width="100%"></p>
 
+> 当前候选源码为 **0.2.2-rc.2**，仅供隔离试用。[批内 429 停止、结构告警和 JS 兼容范围](CLI.md)。下方 v0.2.1 链接仍指稳定版。
+
 **简体中文**　·　[English](README.en.md)　·　[下载 v0.2.1](https://github.com/TheAxiomWriter/YiAn/releases/tag/v0.2.1)　·　[命令行手册](CLI.md)　·　[性能实测](BENCHMARKS.md)　·　[安全说明](SECURITY.md)
 
 [![Linux CI on main](https://github.com/TheAxiomWriter/YiAn/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TheAxiomWriter/YiAn/actions/workflows/ci.yml)

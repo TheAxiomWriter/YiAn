@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -328,23 +329,34 @@ func (w *writer) node(n *html.Node) {
 		return
 	}
 	tag := n.Data
-	if w.md && w.p.Format == "doc-md" && (tag == "table" || tag == "dl") {
-		var formatted string
-		if tag == "table" {
-			formatted = markdownTable(n)
-		} else {
-			formatted = markdownDefinitions(n)
+	docMarkdown := w.p.Format == "doc-md"
+	if tag == "table" && docMarkdown {
+		if w.md {
+			if formatted, ok := markdownTable(n, true); ok {
+				w.line(2)
+				w.write(formatted)
+				w.line(2)
+				return
+			}
 		}
-		if formatted != "" {
+		// A table inside a link label also falls through to plain text.
+		w.p.warn("format_fallback")
+		w.p.warn(tableStructureIncomplete)
+	} else if tag == "table" && !w.inLabel && (w.p.Format == "json" || w.p.Format == "jsonl") {
+		if !slices.Contains(w.p.Signals, tableStructureIncomplete) {
+			if _, ok := markdownTable(n, false); !ok {
+				w.p.warn(tableStructureIncomplete)
+			}
+		}
+	}
+	if w.md && docMarkdown && tag == "dl" {
+		if formatted := markdownDefinitions(n); formatted != "" {
 			w.line(2)
 			w.write(formatted)
 			w.line(2)
 			return
 		}
 		w.p.warn("format_fallback")
-		if tag == "table" {
-			w.p.warn("table_structure_incomplete")
-		}
 	}
 	block := 0
 	switch tag {
@@ -372,8 +384,9 @@ func (w *writer) node(n *html.Node) {
 		w.line(2)
 		return
 	case "img":
-		if w.p.ImageIndex {
-			w.p.indexImage(n)
+		// JSON link labels traverse their children separately from the body.
+		if w.p.ImageIndex && !w.inLabel && !w.p.indexImage(n) {
+			w.p.ImagesOmitted++
 		}
 		w.write(flatten(attr(n, "alt")))
 		return
@@ -487,6 +500,9 @@ func (p *page) extract() error {
 	if w.truncated {
 		p.warn("text_truncated")
 	}
+	if p.ImagesOmitted != 0 {
+		p.warn(imageRefsOmitted)
+	}
 	p.Text = strings.TrimSpace(w.b.String())
 	// Only the chosen static article, never the DOM, hidden text or a future
 	// dynamic page. Read the writer bit even when the warning list is full.
@@ -495,7 +511,7 @@ func (p *page) extract() error {
 		if w.truncated {
 			p.Coverage = "incomplete"
 		} else if p.job.Mode == "static" && p.Select == "" && !p.markdown() &&
-			p.Text != "" && len(p.Signals) == 0 && !p.Interactive && p.Submit == "" {
+			p.Text != "" && !p.hasBodyWarnings() && !p.Interactive && p.Submit == "" {
 			p.Coverage = "complete"
 		}
 	}

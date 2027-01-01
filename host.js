@@ -1,5 +1,5 @@
 // Executed in a fresh VM per navigation. The bridge only passes scalar values.
-(function (native, schedule, cancel, read, loc, agent) {
+(function (native, schedule, cancel, read, loc, agent, reducedMotion, unsupportedMedia) {
   "use strict";
   const w = globalThis
   const cache = new Map(), ids = new WeakMap(), listeners = new WeakMap()
@@ -296,7 +296,15 @@
       })
     }
   }
+  // A fixed preference snapshot, without a CSS engine or mutable viewport.
+  function matchMedia(input) {
+    const media = String(input).trim().toLowerCase()
+    const m = /^\(\s*prefers-reduced-motion\s*:\s*(reduce|no-preference)\s*\)$/.exec(media)
+    if (!m) unsupportedMedia()
+    return Object.freeze({media, matches: !!m && (m[1] === "reduce") === reducedMotion})
+  }
   Object.assign(w,{
+    matchMedia,
     window:w, self:w, top:w, parent:w, document:doc, location, navigator:{userAgent:agent,language:"zh-CN",platform:"Linux x86_64"},
     Event, EventTarget:Target, Element, HTMLElement:Element, Node:Element, fetch, XMLHttpRequest,
     console:{log:noop,info:noop,warn:noop,error:noop,debug:noop},

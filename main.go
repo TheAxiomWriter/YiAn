@@ -350,8 +350,11 @@ func main() {
 		fmt.Fprintln(out, "[")
 	}
 	failed := false
+	run := stopOnRateLimit(urls, j, func(i int) result {
+		return superviseUntil(jobURL(j, urls[i]), life.ctx, life)
+	})
 	ordered(life, len(urls), jobs, func() int { return capacity(jobs, j.MiB) },
-		func(i int) result { return superviseUntil(jobURL(j, urls[i]), life.ctx, life) },
+		run,
 		func(i int, r result) {
 			printResult(out, r, j.Format, array, i == 0)
 			if !r.OK {

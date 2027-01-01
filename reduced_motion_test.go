@@ -15,12 +15,14 @@ func TestReducedMotion(t *testing.T) {
 		case "/gate":
 			w.Write([]byte(`<main>请完成人机验证</main><script>throw 1</script>`))
 		case "/unsupported":
-			w.Write([]byte(`<p>visible</p><script>try { matchMedia("(width: 1px)") } catch (e) {}</script>`))
+			w.Write([]byte(`<p id="v">before</p><script>if (!matchMedia("(width: 1px)").matches) setTimeout(()=>document.getElementById("v").textContent="visible",5)</script>`))
 		case "/pending":
 			w.Write([]byte(`<p>visible</p><script>setTimeout(()=>{},3000)</script>`))
 		default:
 			w.Write([]byte(`<main><p id="mode">static</p><p id="price">99</p><table><tr><td id="td">loading</td></tr></table><div id="comment">loading</div></main><script>
- document.getElementById("mode").textContent = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches && !matchMedia("(prefers-reduced-motion:no-preference)").matches ? "reduced" : "ordinary";
+ const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const normal = matchMedia("(PREFERS-REDUCED-MOTION:no-preference)").matches;
+ document.getElementById("mode").textContent = reduced === normal ? "invalid" : reduced ? "reduced" : "ordinary";
  setTimeout(()=>{document.getElementById("price").textContent="42 EUR"},5);
  setTimeout(()=>{document.getElementById("td").textContent="21 MiB"},8);
  setTimeout(()=>{document.getElementById("comment").textContent="用户评论"},12);
@@ -47,10 +49,17 @@ func TestReducedMotion(t *testing.T) {
 	if r := navigate(j); r.OK || r.Error != "manual_required" || r.Scripts != 0 {
 		t.Fatal(r)
 	}
-	for _, suffix := range []string{"/unsupported", "/pending"} {
-		j.URL = s.URL + suffix
-		if r := navigate(j); !strings.Contains(strings.Join(r.Signals, ","), "dynamic_incomplete") {
-			t.Fatal(suffix, r)
+	for _, reduced := range []bool{false, true} {
+		j.ReducedMotion = reduced
+		for _, suffix := range []string{"/unsupported", "/pending"} {
+			j.URL = s.URL + suffix
+			want := "dynamic_incomplete"
+			if !reduced && suffix == "/pending" {
+				want = "timers_pending"
+			}
+			if r := navigate(j); !strings.Contains(strings.Join(r.Signals, ","), want) || !strings.Contains(r.Text, "visible") {
+				t.Fatal(suffix, r)
+			}
 		}
 	}
 }

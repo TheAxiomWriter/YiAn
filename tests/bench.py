@@ -239,6 +239,14 @@ def suite(binary,tmp,profile,repeats):
         ("/denied",[],"access_denied"),("/limited",[],"rate_limited"),("/csp",[],"javascript"),
         ("/badjs",[],"javascript"),("/otp",[],"manual_required"),("/blocked",[],"manual_required")]:
         ds,m=test("js",[path,"/article"],["-j","1"]+opts)
+        if want == "rate_limited":
+            # The current batch must stop this host, but the next task must recover.
+            check("stop"+path,ds[0].get("status")==429 and ds[0].get("error")==want and
+                  ds[1].get("error")=="skipped" and ds[1].get("detail")=="rate_limited"
+                  and ds[1].get("requests")==0 and m["code"]==1,ds)
+            fresh,restored=test("js",["/article"],["-j","1"])
+            check("recover"+path,fresh[0]["ok"] and restored["code"]==0,fresh)
+            continue
         check("recover"+path,ds[0].get("error")==want and ds[1]["ok"] and m["code"]==1,ds)
     ds,m=test("js",["/grow","/article"],["--mem","40","-j","1","--js-time","1s"])
     check("memory-recovery",ds[0].get("error") in {"worker_crash","memory_limit"} and ds[1]["ok"],ds)

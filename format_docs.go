@@ -94,17 +94,29 @@ func whitespaceNode(n *html.Node) bool {
 	return n.Type == html.CommentNode || (n.Type == html.TextNode && strings.TrimSpace(n.Data) == "")
 }
 
-func markdownTable(table *html.Node) string {
+const tableStructureIncomplete = "table_structure_incomplete"
+const maxFormattedTable = 32 << 10
+
+// Validate the same table for JSON and doc-md. JSON only needs the outcome
+// and does not retain a rendered block.
+func markdownTable(table *html.Node, render bool) (string, bool) {
 	var b strings.Builder
+	size := 0
+	write := func(s string) {
+		size += len(s)
+		if render && size <= maxFormattedTable {
+			b.WriteString(s)
+		}
+	}
 	rows, cols := 0, 0
 	row := func(tr *html.Node) bool {
 		if tr.Type != html.ElementNode || tr.Data != "tr" || noise(tr) || rows >= 100 {
 			return false
 		}
 		if rows > 0 {
-			b.WriteByte('\n')
+			write("\n")
 		}
-		b.WriteByte('|')
+		write("|")
 		count := 0
 		for cell := tr.FirstChild; cell != nil; cell = cell.NextSibling {
 			if whitespaceNode(cell) {
@@ -117,42 +129,47 @@ func markdownTable(table *html.Node) string {
 			if !ok || (rows == 0 && s == "") {
 				return false
 			}
-			b.WriteString(" " + s + " |")
+			write(" ")
+			write(s)
+			write(" |")
+			if size > maxFormattedTable {
+				return false
+			}
 			count++
 		}
 		if rows == 0 {
 			cols = count
-			b.WriteString("\n|" + strings.Repeat(" --- |", cols))
+			write("\n|" + strings.Repeat(" --- |", cols))
 		}
 		rows++
-		return cols > 0 && count == cols && b.Len() <= 32<<10
+		return cols > 0 && count == cols && size <= maxFormattedTable
 	}
 	for n := table.FirstChild; n != nil; n = n.NextSibling {
 		if whitespaceNode(n) {
 			continue
 		}
 		if n.Type != html.ElementNode || noise(n) {
-			return ""
+			return "", false
 		}
 		switch n.Data {
 		case "thead", "tbody":
 			for tr := n.FirstChild; tr != nil; tr = tr.NextSibling {
 				if !whitespaceNode(tr) && !row(tr) {
-					return ""
+					return "", false
 				}
 			}
 		case "tr":
 			if !row(n) {
-				return ""
+				return "", false
 			}
 		default:
-			return ""
+			return "", false
 		}
 	}
 	if rows < 2 {
-		return ""
+		return "", false
 	}
-	return b.String()
+	return b.String(), true
 }
 
 func markdownDefinitions(dl *html.Node) string {
